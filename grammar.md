@@ -12,8 +12,8 @@ int_lit      = dec_lit | '0x' hex+ | '0o' oct+ | '0b' bin+ ; (* '_' allowed betw
 float_lit    = dec_lit '.' dec_lit exponent? | dec_lit exponent ;
 duration_lit = (int_lit | float_lit) ('ns' | 'us' | 'ms' | 's' | 'm' | 'h' | 'd') ;   (* 'd' is exactly 24 hours, not a calendar day *)
 char_lit     = "'" (char | escape) "'" ;
-byte_lit     = "b'" (ascii_char | escape) "'" ;          (* a Byte *)
-bytes_lit    = 'b"' (ascii_char | escape)* '"' ;         (* a Bytes value; '{' and '}' are ordinary characters *)
+byte_lit     = "b'" (ascii_char | escape | byte_escape) "'" ;    (* a Byte; '\u{…}' only up to 7F *)
+bytes_lit    = 'b"' (ascii_char | escape | byte_escape)* '"' ;   (* a Bytes value; '{' and '}' are ordinary characters *)
 str_lit      = '"' (char | escape | interp)* '"'
              | '"""' (char | escape | interp | newline)* '"""'
              | 'r"' char* '"'
@@ -35,6 +35,7 @@ interp       = '{' expr (':' fmt_spec)? '}' ;
 fmt_spec     = '?' | '#?' | (char? ('<' | '>' | '^') digit+ | '0'? digit+)? ('.' digit+)? ('x' | 'X' | 'b' | 'o' | 'e')? ;
                                                (* not empty, without spaces; which types take which one: std/str *)
 escape       = '\' ('n'|'t'|'r'|'0'|'\'|'"'|"'"|'{'|'}') | '\u{' hex+ '}' ;
+byte_escape  = '\x' hex hex ;                   (* the byte with this value: b"\xE0"; not in text *)
 comment      = '//' ... newline | '/*' ... '*/' ;   (* block comments nest *)
 doc_comment  = '///' ... newline | '//!' ... newline ;
 ```
@@ -251,3 +252,4 @@ The grammar is therefore whitespace-insensitive. Code that loses or gains line b
 11. **Symbols for logic and bits** (December 2026). `!`, `&&` and `||` replace the keywords `not`, `and` and `or`, which are ordinary names now. `~`, `&`, `|`, `^`, `<<` and `>>` replace the methods `bit_not`, `bit_and`, `bit_or`, `bit_xor`, `shl` and `shr` of the integer types ([operators](operators.md)). System code uses them all the time.
 12. **Several struct literals in one `using`** (December 2026). A struct literal before the body of a `using` needed no parentheses, but one before a `,` did, so `using A = One {}, B = Two {} { … }` didn't parse. A `{ … }` group followed by `, name =` is now a struct literal too.
 13. **A `subscript` has a parameter** (December 2026). Version 0 allowed `subscript(self)`, but `x[]` was never an expression, so nothing could use it. At least one parameter besides `self` is now required ([memory](memory.md#projections)).
+14. **Any byte in a literal** (December 2026). `b"…"` and `b'…'` hold ASCII characters, and version 0 had no way to write another byte: `\u{e9}` in `b"…"` is the character, which takes two bytes. `\xE9` is now the byte with this value. It isn't allowed in text, where `\u{…}` says which character is meant. A byte literal takes `\u{…}` only up to `7F`.

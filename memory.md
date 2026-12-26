@@ -14,7 +14,7 @@ The rules of ownership, copies, moves, borrows, exclusivity and destruction. The
 2. A value of a `Plain` type is copied implicitly wherever it is used, also in the arguments of a call that changes the variable it comes from: `self.set(self.n)`. A `Plain` type also implements `Copy`.
 3. `@derive(Plain)` on a type larger than 64 bytes is rejected (lint [`large-plain`](cli.md#lints)).
 4. Any other value is duplicated only by calling `.copy()`, which exists when the type implements `Copy`. Types that represent a unique resource (`File`, `TcpStream`, `Mutex`, `Task`) don't implement `Copy`.
-5. A `Str`, a `Bytes`, an `Rc` or an `Arc` is copied implicitly too, wherever a use needs ownership and isn't the last one. So is an `Option` or a tuple made of these types and `Plain` ones. Such a copy shares what is on the heap and counts it, which takes the same short time whatever the size. What a shared `Str` or `Bytes` holds is copied when one of its owners changes it. No other type that isn't `Plain` is copied implicitly: a struct that holds a `Str` needs `.copy()`.
+5. A `Str`, a `Bytes`, an `Rc` or an `Arc` is copied implicitly too, wherever a use needs ownership and isn't the last one, and in the arguments of a call that changes the variable it comes from. So is an `Option` or a tuple made of these types and `Plain` ones. Such a copy shares what is on the heap and counts it, which takes the same short time whatever the size. What a shared `Str` or `Bytes` holds is copied when one of its owners changes it. No other type that isn't `Plain` is copied implicitly: a struct that holds a `Str` needs `.copy()`.
 
 ## Moves
 

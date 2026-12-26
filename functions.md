@@ -25,7 +25,7 @@ The rules for declarations, signatures, arguments, `comptime` parameters, closur
 
 ## Arguments
 
-1. Positional arguments come first, then named arguments (`name: value`) in any order. A parameter is given at most once. A positional argument after a named one is an error (`E0203`).
+1. Positional arguments come first, then named arguments (`name: value`) in any order. A parameter is given at most once. After a named argument, the name of a variable stands for the parameter with the same name: `f(size: 2, most)` means `f(size: 2, most: most)`. Any other positional argument there is an error (`E0203`).
 2. A parameter with a default value may be left out. The default is evaluated at each call, in the caller's context. The default values of a trait's method are declared in the [trait](types.md#traits), not in an `impl` of it.
 3. An argument for a `mut` parameter is written `&place`, and an argument for any other parameter has no `&` (`E0211`). The place must be one that can change (`E0120`; [memory](memory.md#parameter-conventions)).
 4. The lint `unnamed-literal-arg` (on by default) warns about `true`, `false` or a number as a positional argument of a function with more than two parameters, not counting `self`. It leaves out a number that is the first argument, and a parameter whose name has one letter, because such a name explains nothing. It also leaves out a call whose last argument is a closure without a name, such as `counts.upsert(word, 1, fn(mut n) => n += 1)`. The help names that argument and those after it.
