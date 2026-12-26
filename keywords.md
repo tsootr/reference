@@ -84,7 +84,7 @@ These are ordinary identifiers everywhere except as **method names**. Only their
 
 ## Words of other languages
 
-These words mean something in other languages and nothing in Tsootr: `async`, `await`, `class`, `extends`, `macro`, `unsafe`, `gen`, `actor`, `effect`, `static`, `let`, `var`, `inout`, `sink`, `dyn`, `and`, `or`, `not`. They are ordinary names: a variable may be called `class`, and a module `gen`.
+These words mean something in other languages and nothing in Tsootr: `async`, `await`, `class`, `extends`, `macro`, `unsafe`, `gen`, `actor`, `effect`, `static`, `const`, `let`, `var`, `inout`, `sink`, `dyn`, `and`, `or`, `not`. They are ordinary names: a variable may be called `class`, and a module `gen`.
 
 A construct of another language with one of these words is an error (`E0001`) that says what to write instead. The compiler recognises it by what follows the word, as in `class Account` or `let x`:
 
@@ -101,7 +101,7 @@ error[E0001]: Tsootr has no classes
 |---|---|
 | `let x = 1`, `var x = 1` | `val x = 1`, or `mut x = 1` for a variable that changes ([02](https://github.com/tsootr/book/blob/main/02-basics.md)) |
 | `if let some(x) = value` | `if value is some(x)` ([03](https://github.com/tsootr/book/blob/main/03-control-flow.md)) |
-| `static X = 1` | `val X = 1` outside functions |
+| `static X = 1`, `const X = 1` | `val X = 1` outside functions |
 | `static fn` | a function without `self` in an `impl` block ([05](https://github.com/tsootr/book/blob/main/05-structs-and-enums.md)) |
 | `class A` | `struct A`, `impl A` and `trait` ([05](https://github.com/tsootr/book/blob/main/05-structs-and-enums.md), [09](https://github.com/tsootr/book/blob/main/09-traits-and-generics.md)) |
 | `struct A extends B` | a field of type `B`, or a `trait` for the functions they share |
