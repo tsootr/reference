@@ -11,7 +11,7 @@ The rules of ownership, copies, moves, borrows, exclusivity and destruction. The
 ## Plain types and copies
 
 1. These types are `Plain`: the number types, `Bool`, `Char`, `Duration`, `Time`, `()`, tuples and fixed-size arrays of `Plain` types, `Option<T>` when `T` is `Plain`, and structs and enums declared with `@derive(Plain)`. `@derive(Plain)` requires every field to be `Plain`, and no `impl` block of the type may have a `with` clause (`E0609`). A generic type that derives it is `Plain` for the type arguments that make all its fields `Plain`. `Plain` can't be implemented by hand (`E0609`).
-2. A value of a `Plain` type is copied implicitly wherever it is used. A `Plain` type also implements `Copy`.
+2. A value of a `Plain` type is copied implicitly wherever it is used, also in the arguments of a call that changes the variable it comes from: `self.set(self.n)`. A `Plain` type also implements `Copy`.
 3. `@derive(Plain)` on a type larger than 64 bytes is rejected (lint [`large-plain`](cli.md#lints)).
 4. Any other value is duplicated only by calling `.copy()`, which exists when the type implements `Copy`. Types that represent a unique resource (`File`, `TcpStream`, `Mutex`, `Task`) don't implement `Copy`.
 5. A `Str`, a `Bytes`, an `Rc` or an `Arc` is copied implicitly too, wherever a use needs ownership and isn't the last one. So is an `Option` or a tuple made of these types and `Plain` ones. Such a copy shares what is on the heap and counts it, which takes the same short time whatever the size. What a shared `Str` or `Bytes` holds is copied when one of its owners changes it. No other type that isn't `Plain` is copied implicitly: a struct that holds a `Str` needs `.copy()`.
