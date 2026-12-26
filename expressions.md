@@ -51,6 +51,7 @@ The rules for conditions, pattern tests, `match`, loops, labels and indexing. Th
 | binding: `x` | any value, bound to `x`. See rule 2 below for constants |
 | wildcard: `_` | any value, not bound |
 | variant: `Card(last4, _)`, `Card(brand: .Visa, ..)` | that variant, with sub-patterns for its fields; `..` skips the others, and without it every field has a sub-pattern (`E0210`) |
+| struct with positional fields: `Rgb(r, _, b)`, `Rgb(0, ..)` | a struct whose fields match, in their order; without `..`, every field has a sub-pattern (`E0210`). The fields must be visible (`E1202`) |
 | struct without fields, through its module: `stats.EmptyInput` | every value of the struct. A name alone, such as `EmptyInput`, declares a variable instead |
 | struct: `User { name, age: 18..=25, .. }` | a struct whose fields match; a field name alone binds it; without `..`, every field is named (`E0210`). The type arguments of a generic struct can be left out |
 | tuple: `(0, y)` | a tuple of the same length |

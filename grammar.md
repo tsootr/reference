@@ -194,7 +194,7 @@ pattern      = alt_pat ;
 alt_pat      = sub_pat ('|' sub_pat)* ;
 sub_pat      = (ident '@')? atom_pat ;
 atom_pat     = literal | range_pat | '_' | ident
-             | ident '(' sep(field_pat, ',') ')'       (* Variant(a, b) / some(x) / ok(v) *)
+             | ident '(' sep(field_pat, ',') ')'       (* Variant(a, b) / some(x) / ok(v) / Rgb(r, g, b) *)
              | '.' ident ('(' sep(field_pat, ',') ')')?
              | path '{' sep(ident (':' pattern)?, ',') (',' '..')? '}'
              | ident ('.' ident)+                       (* a struct without fields, through its module *)
