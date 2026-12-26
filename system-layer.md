@@ -1,0 +1,248 @@
+# The system layer
+
+The standard library promises that everything a web service needs is written in Tsootr, with no C ([18](https://github.com/tsootr/book/blob/main/18-writing-libraries.md)). Most of the standard library is ordinary Tsootr: TLS, cryptography, compression, image codecs, JSON and the GPU operations are computation on bytes and numbers, and the tools of [chapter 18](https://github.com/tsootr/book/blob/main/18-writing-libraries.md) are enough for them.
+
+A small part of the standard library and the runtime has to do something else. It has to talk to the operating system and to device drivers. Those interfaces are defined in terms of memory addresses, fixed memory layouts and the calling convention of C:
+
+- the allocator asks the kernel for memory pages;
+- the scheduler switches between task stacks by saving and restoring processor registers ([runtime](runtime.md#scheduler));
+- the I/O reactor submits requests to the kernel and reads completions from memory the kernel writes ([runtime](runtime.md#io));
+- `std/gpu` loads the GPU driver of the machine (CUDA, HIP, Metal, Vulkan, the Ascend runtime) and calls its functions ([std/gpu](https://github.com/tsootr/std-docs/blob/main/gpu.md#implementations));
+- `std/tls` reads the operating system's root certificates, and `@multiversion` asks the processor which instructions it has.
+
+Ordinary Tsootr deliberately can't express any of this: it has no addresses, no system calls and no way to call a function of a shared library. The **system layer** is a restricted part of the language that can. It is available only inside the standard library and the runtime, and it is written in Tsootr syntax and compiled by the Tsootr compiler. **No C or assembly source is involved anywhere.** Everything on this page is invisible to application code and to published packages. Packages that ask for it will be able to use it as well ([planned](#system-code-in-packages)).
+
+## Where system code is allowed
+
+A function, `impl` block or type marked `@system` may use the features of this chapter. The compiler accepts `@system` only in the modules of `std/` and of the runtime, and refuses it everywhere else:
+
+```
+error[E1901]: `@system` is only allowed in the standard library and the runtime
+```
+
+Only the standard library can import `std/sys` and `std/runtime`, and a function that uses a built-in function of `std/sys` must be `@system` (`E1901`).
+
+Two rules keep the system layer from leaking into ordinary code:
+
+- **System types never cross the boundary.** `sys.Ptr<T>`, `sys.Library` and every other type of this chapter can appear only in non-public items of system modules. A public function of the standard library always has an ordinary signature, so no program and no package ever holds an address (`E1902`).
+- **Every system function states its contract.** A `@system` function starts its doc comment with a `Safety:` paragraph that says what it relies on ("`fd` is an open descriptor owned by this `File`"). The `system-undocumented` lint makes a missing paragraph an error in the standard library.
+
+`tsootr audit --system` lists every `@system` item of the standard library with its `Safety:` paragraph, for review.
+
+## System code in packages
+
+*Planned.* Today the compiler accepts system code only in the standard library. This part says how other packages will use it, for programs such as drivers and kernels. The marks will replace those of the standard library too.
+
+Such a package can do what C can: read and write any address, calculate addresses, take and return memory by hand, see bytes as another type, choose exact layouts, and use the instructions of the processor. The dangerous lines are marked, and everything around them stays ordinary Tsootr.
+
+### Permission
+
+1. A package may contain system code, and import `std/sys`, when its `tsootr.toml` says so. Otherwise it is an error whose help shows the lines to add (`E1901`).
+
+   ```toml
+   [system]
+   code = true                              # this package contains system code
+   allow = ["github.com/acme/virtio"]       # and these dependencies may, too
+   ```
+
+2. The package that is built names in `allow` every package with system code that it depends on, also through other packages. One that isn't named is an error (`E1901`).
+3. There is no argument of `tsootr build` for this. The same code gives the same result for everyone who builds it.
+4. A single `.tsr` file has no `tsootr.toml`, so it can't contain system code.
+
+### Marks
+
+1. `@system { … }` is a block in which system code is allowed. It has a value, like every block. Closures written in it belong to it. Whoever writes the block has checked that nothing the program does can make it go wrong.
+2. `@system` on a function says that the *caller* has to make sure of something. Such a function can be called only in a `@system` block.
+3. The body of a `@system` function is ordinary code. It uses `@system` blocks as well, so the dangerous lines stay visible.
+4. The built-in functions of `sys`, and the methods that read or write at an address, are `@system` functions.
+5. A comment that begins with `Safety:` stands before each block and in the documentation of each function. Before a block it says why the block is right. For a function it says what the caller has to make sure of. A missing one is an error.
+6. An address can appear in the signature of a `pub` function only if the function is `@system` (`E1902`).
+
+```tsootr fragment
+/// Writes a byte to the serial port. Every byte is allowed, so every caller is.
+fn send(b: Byte) -> () {
+    // Safety: 0x3F8 is the first serial port of this machine.
+    @system { sys.port_write(0x3F8, b) }
+}
+
+/// Safety: `page` came from `take_page`, and nothing uses it any more.
+@system
+fn give_back(page: sys.PtrMut<Page>) -> () {
+    // Safety: the caller answers for `page`, so it can join the free ones.
+    @system { page.cast<FreePage>().write(FreePage { next: first_free() }); }
+}
+```
+
+### What stays checked
+
+System code adds abilities and switches no check off. Types, the ownership of ordinary values, bounds of lists and arrays, and overflow are checked in a `@system` block as everywhere else.
+
+### What system code has to leave true
+
+Ordinary code relies on these rules, and the compiler can't check them for system code. When a `@system` block ends, also by a panic, all of them hold:
+
+1. Every value is valid for its type: a `Bool` is 0 or 1, a `Str` is UTF-8, an enum has one of its variants.
+2. Every value has one owner, and is destroyed at most once.
+3. While a value is being changed, nothing else reads or changes it.
+4. Memory is returned once, with the size it was taken with, and isn't used afterwards.
+5. An address from `with_ptr` isn't kept after the call.
+6. Several threads or processors use the same memory only through atomics, or while one of them holds a lock.
+7. A task or thread continues only after its registers are saved completely. A lock that protects it is held until then.
+8. Code that an interrupt enters doesn't allocate, and doesn't wait for a lock that the interrupted code may hold.
+
+When a block relies on a field, such as a length that belongs to an address, that field is private: its module is then all that has to be reviewed.
+
+### Tools
+
+- `tsootr audit --system` lists every block and function with its `Safety:` text, for the package and its dependencies, and the share of system code in each.
+- `tsootr test` turns `--sys-check` on for a package with system code ([below](#testing-system-code)).
+- The errors for a missing mark or permission offer the correction.
+
+## What system code adds
+
+All of it lives in the compiler-provided module `sys`, which only system code can import.
+
+### Addresses
+
+| Item | Description |
+|---|---|
+| `sys.Ptr<T>`, `sys.PtrMut<T>` | the address of a `T`, for reading, or for reading and writing. A plain value. `Ptr.null()`, `fn is_null(self) -> Bool`, `fn addr(self) -> UInt` |
+| `fn read(self) -> T`, `fn write(self, x: T) -> ()` | reads or writes the value at the address. Not bounds-checked: correctness rests on the `Safety:` contract |
+| `fn offset(self, n: Int) -> Ptr<T>` | the address `n` elements further. The only arithmetic on addresses |
+| `fn cast<U>(self) -> Ptr<U>` | the same address seen as another type |
+| `sys.with_ptr(mut x: T, f: fn(PtrMut<T>) -> R) -> R` | the address of a local value, valid only during `f`, like a borrow ([06](https://github.com/tsootr/book/blob/main/06-memory.md#parameter-conventions)) |
+| `sys.with_bytes_ptr(b: Bytes, f: fn(Ptr<Byte>, Int) -> R) -> R` | the address and length of a byte buffer, valid only during `f`; also for `mut BytesBuilder` with `PtrMut` |
+| `sys.view_bytes(p: Ptr<Byte>, len: Int, f: fn(Bytes) -> R) -> R` | memory owned by something else (a kernel ring, a mapped file) seen as `Bytes` during `f`, without copying |
+
+An address obtained from `with_ptr` is valid only while `f` runs, so the borrow rules of [chapter 6](https://github.com/tsootr/book/blob/main/06-memory.md) still decide how long memory lives. Addresses that come from outside (memory pages, a driver's mapped buffer) are owned by a `@system` struct whose `drop` releases them ([06](https://github.com/tsootr/book/blob/main/06-memory.md#raii-and-drop)).
+
+### Values as bytes
+
+The types that the compiler implements, such as `Str`, have no fields that code can name. The runtime reads and builds them as structs of the same size:
+
+| Item | Description |
+|---|---|
+| `fn bits_of<T, U>(x: T) -> U` | the bytes of `x`, seen as a `U` of the same size. `x` stays what it is |
+| `fn set_bits<T, U>(mut x: T, own bits: U) -> ()` | puts bytes into `x`, whose old value isn't destroyed |
+| `fn forget<T>(own x: T) -> ()` | ends the life of `x` without destroying it, because what it owns has another owner now |
+| `fn destroys<T>() -> Bool` | whether anything happens when a `T` is destroyed |
+| `fn scalar_less<T>(a: T, b: T) -> Bool`, `fn scalar_next<T>(x: T, up: Bool) -> T` | compare and count for any integer type and `Char`, for ranges |
+| `fn copy_bytes(to: UInt, from: UInt, n: Int) -> ()` | copies `n` bytes |
+| `fn static_of<T>() -> UInt` | the address of memory that exists once in the process, with room for one `T`. It starts with zeros |
+
+A function that is both `@builtin` and `@system` has a body for compiled programs. The interpreter, which has no addresses, runs its own code for it. A test runs the same programs in both ways, so the two agree.
+
+### Memory layout
+
+System code exchanges structs with the kernel and with drivers, so their layout must be exact:
+
+- `@repr(C)` lays out fields in declaration order with the alignment rules of the target's C calling convention ([05](https://github.com/tsootr/book/blob/main/05-structs-and-enums.md#memory-layout));
+- `@repr(C, overlay)` places every field at offset 0, for the few kernel and driver structs where several layouts share the same memory. Reading a field of an overlay struct is allowed only in system code;
+- `sys.size_of<T>()`, `sys.align_of<T>()` and `sys.offset_of<T>("field")` are compile-time constants.
+
+### Calling functions of the operating system and of drivers
+
+`@extern(c, "name")` declares a function of a shared library, as a package that [calls C](interop.md) does, but in system code the signature may use `sys.Ptr`, `@repr(C)` structs by value or by address, and callbacks.
+
+Libraries are loaded **when the program starts or on first use**, never at build time, so building needs no vendor toolkit and a program starts on a machine without the library:
+
+```tsootr fragment
+@system
+struct CudaDriver {
+    lib: sys.Library,
+    init: extern fn(UInt32) -> Int32,
+    mem_alloc: extern fn(sys.PtrMut<UInt64>, UInt) -> Int32,
+    // …
+}
+
+/// Safety: the function types match the CUDA driver API, version 12.
+@system
+fn load_cuda() -> Option<CudaDriver> {
+    val lib = sys.Library.open(["libcuda.so.1", "nvcuda.dll"]) ?? return none;
+    some(CudaDriver {
+        init: lib.symbol<extern fn(UInt32) -> Int32>("cuInit") ?? return none,
+        mem_alloc: lib.symbol<extern fn(sys.PtrMut<UInt64>, UInt) -> Int32>("cuMemAlloc_v2") ?? return none,
+        lib,
+    })
+}
+```
+
+| Item | Description |
+|---|---|
+| `sys.Library.open(names: List<Str>) -> Option<Library>` | the first of `names` that the system can load; `none` if none can. Closed when dropped |
+| `fn symbol<F>(self, name: Str) -> Option<F>` | a function of the library, as an `extern fn` value of type `F`; `none` if the library lacks it, so optional driver features are tested, not assumed |
+| `extern fn(…) -> R` | the type of a function with the C calling convention. Callable only in system code |
+| `@extern_callback(c)` | on a `@system` function: it can be passed to C as an `extern fn` value. It runs on the thread that calls it, must not park the task, and a panic inside it aborts the process |
+| `@blocking` | as in [calling C](interop.md#calls): calls run on the blocking pool so they never stall a worker ([runtime](runtime.md#scheduler)) |
+
+Calls into a library always run on a full-size thread stack, never on a small task stack: the compiler switches to the worker's own stack around each call, so a driver that uses a lot of stack can't overflow a task.
+
+### Processor and kernel built-ins
+
+These are compiled straight to the instructions they name. They are the only places where the compiler, rather than Tsootr code, provides the behaviour:
+
+| Built-in | Description |
+|---|---|
+| `sys.syscall(n: Int, args: [UInt; K]) -> Int` | a system call, on the targets where the kernel's system call numbers are stable (Linux) |
+| `sys.Context`, `sys.context_switch(mut from: Context, to: Context) -> ()` | saves the callee-saved registers and the stack pointer of the current task, and resumes another. The scheduler's task switch ([runtime](runtime.md#scheduler)) |
+| `sys.new_context(stack: sys.PtrMut<Byte>, size: Int, entry: extern fn(UInt) -> Never, arg: UInt) -> Context` | a context that starts `entry` on a fresh stack |
+| `sys.atomic_load`, `atomic_store`, `atomic_swap`, `atomic_compare_swap`, `atomic_add` | on an address. All threads see these steps in the same order; weaker orders come with the first processor that gains from them (*planned*). `std/sync` ([sync](https://github.com/tsootr/std-docs/blob/main/sync.md)) is built on them |
+| `sys.volatile_read`, `sys.volatile_write` | accesses the compiler never removes or reorders: memory shared with the kernel or a device |
+| `sys.cpu_features() -> CpuFeatures` | the instruction sets of the running processor; used to bind `@multiversion` functions at startup ([simd](https://github.com/tsootr/std-docs/blob/main/simd.md#processor-levels-and-multiversion)) |
+| `sys.local_of<T>() -> UInt` | the address of the one `T` of the running thread, such as its part of the scheduler. All bytes are 0 at the start |
+| `sys.entry_args() -> (Int, sys.Ptr<sys.Ptr<Byte>>, sys.Ptr<sys.Ptr<Byte>>)` | the argument and environment vectors the operating system gave the process |
+| `sys.signal_return` | the return path a signal handler needs on Linux, so the runtime's handlers are ordinary `@extern_callback` functions |
+| `sys.square_root(x: Float) -> Float` | the instruction for the square root |
+| `sys.stack_limit() -> UInt` | the address of the number that every function compares the stack pointer with ([LIR](https://github.com/tsootr/bootstrap/blob/main/docs/internals/specs/lir.md#the-stack-check)) |
+| `sys.start_thread(flags: UInt, stack: UInt, locals: UInt) -> Int` | starts a thread with the system call `clone`, on the stack that ends with the frame at `stack`. `locals` is the address of the memory for `local_of` |
+| `sys.switch_stack(from: UInt, to: UInt) -> ()` | writes the state of the current stack to `from`, and goes on with the one at `to` ([LIR](https://github.com/tsootr/bootstrap/blob/main/docs/internals/specs/lir.md#tasks)) |
+| `sys.this_frame() -> UInt`, `sys.call_table() -> UInt` | the address of the frame of the running function, and of the table of calls that the compiler writes ([LIR](https://github.com/tsootr/bootstrap/blob/main/docs/internals/specs/lir.md#panics)), for panics ([runtime](runtime.md#panics)) |
+| `sys.land_at(frame: UInt, to: UInt) -> Never` | leaves the function, and goes on in a cleanup block of another active function |
+| `sys.catching<T, E>(f: fn() -> T fails E) -> Option<Result<T, E>>` | calls `f`; `none` when it panicked. `isolate` is built on it |
+
+The compiler emits the process entry point itself and calls the runtime's start function, which is system Tsootr.
+
+## Per platform
+
+| Platform | How the standard library reaches the kernel |
+|---|---|
+| Linux | system calls directly with `sys.syscall`: no C library is linked, and binaries are static |
+| macOS | through `libSystem`, the operating system's own library, with `@extern(c)`: on macOS that library is the only stable interface to the kernel |
+| Windows | through `kernel32`, `ntdll`, `ws2_32` and `crypt32`, with `@extern(c)` |
+| `wasm32-wasi` | through the WASI functions the host provides, declared with `@extern(wasm, "module", "name")` |
+| `wasm32-web` (open) | through functions provided by a small JavaScript file that the compiler generates with the program; needed by the `webgpu` backend ([19](https://github.com/tsootr/book/blob/main/19-gpu-programming.md#targets)) |
+
+On macOS and Windows the standard library calls libraries written in C, but those libraries are part of the operating system: nothing written in C ships with the program.
+
+GPU drivers are reached the same way:
+
+| Backend | Library loaded at run time |
+|---|---|
+| CUDA | the NVIDIA driver (`libcuda`, `nvcuda.dll`): PTX is loaded with its module functions |
+| HIP | the AMD runtime (`libamdhip64`) |
+| Metal | the Objective-C runtime (`libobjc`) and the Metal framework. Metal's API is called through the Objective-C runtime's C functions, and completion handlers are built as `@repr(C)` structs with an `@extern_callback` function |
+| Vulkan | the Vulkan loader (`libvulkan`, `vulkan-1.dll`) |
+| Ascend | the runtime of the CANN software (`libascendcl`) |
+| WebGPU | the browser, through `wasm32-web` |
+| `CpuGpu` | none: ordinary Tsootr |
+
+GPU completion is wired into the I/O reactor ([runtime](runtime.md#scheduler)) with each driver's event or fence objects, so waiting for the GPU parks a task like waiting for a socket.
+
+## Testing system code
+
+System code is tested like any other code, plus one mode: `tsootr test --sys-check` runs the standard library's tests with every `sys.Ptr` access checked against a record of which memory is allocated and how large it is. A read past the end of a buffer or after its release fails the test with the line of the access, instead of corrupting memory. The release build has no such checks.
+
+## What stays out of the system layer
+
+The system layer is for talking to the kernel and to drivers, not for speed. Code that is computation (parsers, codecs, cryptography, SIMD, GPU operations) is ordinary Tsootr, with every check of the language, even inside the standard library. A review of the standard library rejects `@system` code whose only purpose is to skip a bounds check.
+
+## Design rationale
+
+- **One language down to the kernel.** The promise of [chapter 18](https://github.com/tsootr/book/blob/main/18-writing-libraries.md) is that no part of a Tsootr program needs another language. The runtime and the driver bindings are the hardest test of it; writing them in a restricted form of Tsootr keeps one compiler, one build and one set of tools for everything, and lets the compiler see across the boundary (inlining a system call wrapper into the reactor).
+- **Restricted to the standard library.** Addresses and unchecked memory access are exactly the features that let memory-corruption bugs in. Confining them to a few audited modules of the standard library, behind ordinary signatures, keeps the guarantee for every program and every package: memory safety rests on review only inside the system layer, and that layer is listed by `tsootr audit --system`.
+- **A permission in the project file, not an argument of the compiler.** An argument would let the same source compile for one person and fail for another, and it would cover every dependency at once. In `tsootr.toml` the permission is reviewed like code, and editors and tools see it too. Calling C works the same way ([calling C](interop.md)). C# also asks for both a setting of the project (`AllowUnsafeBlocks`) and a mark in the source.
+- **Marks on blocks.** A mark on a whole function says two things at once: that it is dangerous inside, and that it is dangerous to call. In the runtime, about two thirds of the code are in marked functions, while less than a tenth of the lines do something dangerous. As a trial, its timers and locks were rewritten on paper with marks on blocks, and tasks named by checked numbers instead of addresses: system code was about 14 % of the lines. Rust separated the two meanings after its first version (RFC 2585).
+- **No mode without checks.** A kernel needs addresses in a few places, not everywhere. The kernel Asterinas, in Rust, keeps the code that can break memory safety in 14 % of its lines, and its authors measured a speed on par with Linux. In three other kernels in Rust, that part was 44 to 66 %.
+- **Libraries loaded at run time.** Linking against a driver at build time would require each vendor's toolkit to build a program and would stop it from starting where the driver is missing. Loading at run time, with optional symbols, gives one binary that works on every machine and uses what it finds.
+- **Built-ins for the few things only instructions can do.** Switching stacks, atomics, system calls and reading the processor's features are single instructions. Making them compiler built-ins removes the need for assembly source, and keeps them visible as named operations.
+- **Prior art:** see [design and research](https://github.com/tsootr/bootstrap/blob/main/docs/internals/research/design-and-research.md#prior-art-behind-each-decision).
