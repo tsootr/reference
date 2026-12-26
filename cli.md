@@ -80,6 +80,8 @@ Every package has a `tsootr.toml` in its directory ([modules](modules.md#package
 
 The object file holds the whole program with its standard library, and starts at the symbol `_start`. `ld -o app target/debug/app.o` makes the same program of it. Its code has to be below 2 GiB and can't be moved when the program starts, so a linker that makes such programs by default needs the option `-no-pie`.
 
+The same source gives the same program, byte for byte, with the same version of `tsootr` and the same flags. It doesn't matter in which directory the package is, or where `tsootr build` runs. So anyone can build a published program again and compare. The files are named as seen from the package, such as `src/main.tsr` or `../shapes/src/shapes.tsr`, also in the lines of a panic.
+
 ### Debugging
 
 A program contains what a debugger needs, so `gdb` shows it by its source:
@@ -94,7 +96,7 @@ $ gdb target/debug/app
 (gdb) backtrace
 ```
 
-1. `gdb` looks for the source files where they were when the program was built, starting at the directory in which `tsootr build` ran.
+1. The program names its source files as seen from the package, so start `gdb` there. When it runs in another directory, `directory /path/of/the/package` says where to look. With the script of rule 4, `gdb` finds the package by itself, as long as the program stays in `target/debug`.
 2. `print` takes the names of variables, fields such as `user.name`, and arithmetic. It doesn't evaluate Tsootr: it can't call a method. The fields of a tuple and of a variant are `_0`, `_1` and so on: `print pair._0`.
 3. A variable that has no value at this point is shown as `<optimized out>`: before its declaration, and after its value was moved.
 4. The program contains a script that writes values as Tsootr does, such as `["a", "b"]` and `some(7)`. `gdb` runs a script inside a program only after you allow it, with this line in `~/.config/gdb/gdbinit`, for the directory of your projects:
