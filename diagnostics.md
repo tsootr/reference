@@ -768,7 +768,7 @@ Rule: [cli](cli.md#tsootrtoml).
 
 ### E1205
 
-An import path starts with a name that is neither `std`, `~` nor a package listed in `[dependencies]` or `[dev-dependencies]`.
+An import path starts with a name that is neither `std`, `~` nor a package listed in `[dependencies]` or `[dev-dependencies]`. The same code is reported when a file that isn't a test imports a package of `[dev-dependencies]`, and for a package without a `path`, whose code can't be downloaded yet.
 
 ```text
 error[E1205]: no package `stripe` in the dependencies of this package

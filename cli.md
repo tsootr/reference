@@ -46,7 +46,7 @@ Every package has a `tsootr.toml` in its directory ([modules](modules.md#package
 | | `version` | required. `MAJOR.MINOR.PATCH`, each part a number |
 | | `edition` | required. The language edition; the only edition is `"2026"` |
 | | `license`, `description` | optional strings |
-| `[dependencies]`, `[dev-dependencies]` | a package's path | a version requirement such as `"1.4"`, or a table `{ version = "2.1", features = ["tls"] }` |
+| `[dependencies]`, `[dev-dependencies]` | a package's path | a version requirement such as `"1.4"`, or a table `{ version = "2.1", features = ["tls"] }`. `{ path = "../shapes" }` is the package in a directory, relative to this file ([packages](modules.md#packages)) |
 | `[[bin]]`, once per binary | `name` | required. The name of the executable: letters, digits, `_`, `-` and `.`, not starting with `.`. No two binaries have the same name |
 | | `main` | required. The file that declares `main`, relative to the package directory. It must exist. Without a `[[bin]]`, the package has one binary, with its own name, if one of its modules declares `main` |
 | `[build]` | `targets` | a list of target names, such as `["linux-x64"]` |
@@ -60,7 +60,7 @@ Every package has a `tsootr.toml` in its directory ([modules](modules.md#package
 | `[lints]` | a lint's name | `"allow"`, `"warn"` or `"deny"` ([17](https://github.com/tsootr/book/blob/main/17-tooling-and-ai.md#lints)) |
 | `[workspace]` | `members` | a list of package directories, relative to this file. A last segment `*` means every directory there |
 
-1. A version requirement has one to three numeric parts. `"1.4"` accepts any `1.x.y` with `x.y` at least `4.0` (*planned*: nothing loads the code of a dependency yet).
+1. A version requirement has one to three numeric parts. `"1.4"` accepts any `1.x.y` with `x.y` at least `4.0` . A dependency without a `path` can be listed, but not imported (`E1205`), because packages can't be downloaded yet (*planned*).
 2. `[package]` is required, except in a file that has `[workspace]` and describes no package of its own.
 3. A section or a field that isn't in this table, a value of the wrong type, and a missing required field are errors (`E1204`).
 4. The modules of a package are the directories under its `src/` directory that contain `.tsr` files; `src/` itself is the root module, `~` ([modules](modules.md#modules)). When the `main` of a binary isn't under `src/`, the files in its directory are a module too, which no other module can import. Directories whose name starts with `.` are not modules. Files named `*_test.tsr` belong to their module only when tests are compiled ([11](https://github.com/tsootr/book/blob/main/11-testing.md)).

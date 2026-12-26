@@ -49,6 +49,9 @@ The rules for modules, imports, visibility and packages. The book explains them 
 4. Two major versions of one package are two packages (`stripe` and `stripe/v2`). A build holds at most one version of each.
 5. A package has no code that runs when it is installed. Code generation runs through `comptime` ([attributes](attributes.md#comptime)), which has no capabilities.
 6. The packages of a workspace share one lock file and one build cache.
+7. A dependency with a `path` is the package in that directory, seen from the `tsootr.toml` that lists it. It is listed with the name that it gives itself, and its version satisfies the `version` next to the `path`, if there is one. Two packages can't depend on each other, not through others either, and a build can't have two packages with the same name. Anything else is an error (`E1204`).
+8. A program contains the code of its dependencies, the files that they embed and the C libraries that they name, but not their tests and binaries. Errors in a dependency are reported; its lints aren't.
+9. Only the tests of a package can import what it lists in `[dev-dependencies]` (`E1205`). Packages that use this one don't need those dependencies.
 
 ## Editions
 
