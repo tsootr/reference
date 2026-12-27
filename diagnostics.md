@@ -862,7 +862,7 @@ Rule: [attributes](attributes.md#attributes). Example: [15](https://github.com/t
 
 ### E1302
 
-Code that runs during compilation panicked or failed. A failed `comptime assert` is reported at the call that gave the wrong value. Or a constant needs the size of a type whose layout the compiler chooses.
+Code that runs during compilation panicked or failed. A failed `comptime assert` is reported at the call that gave the wrong value. Or a constant needs the size of a type whose layout the compiler chooses. It is also the error for an order that an [atomic operation](system-layer.md#memory-access) can't have.
 
 ```text
 error[E1302]: SIZE must be positive

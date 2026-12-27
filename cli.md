@@ -197,7 +197,7 @@ A lint finds code that is allowed and is probably a mistake. `tsootr check` runs
 | `--contracts=all\|pub\|none` | which contract clauses are checked ([contracts](contracts.md#checking)); the default is `all` |
 | `--coverage [--html]` | coverage report (*planned*) |
 | `--mutate` | mutation testing (*planned*) |
-| `--sys-check` / `--no-sys-check` | check each access of [system code](system-layer.md#testing-system-code) to an address; on for a package with system code (*planned*) |
+| `--sys-check` / `--no-sys-check` | check each access of [system code](system-layer.md#testing-system-code) to an address; on for a package with system code |
 | `--leaks` | report `Rc` cycles and tasks still alive (*planned*) |
 | `-j <n>` | parallelism (*planned*) |
 | `--gpu=cpu` / `--gpu=all` | run tests that provide `CpuGpu` only on the CPU (default), or again on every GPU backend of the machine ([19](https://github.com/tsootr/book/blob/main/19-gpu-programming.md#testing-without-a-gpu)) (*planned*) |
@@ -226,7 +226,9 @@ When the package has several [binaries](#tsootrtoml), `--bin <name>`, written be
 
 `--contracts=all|pub|none`, written before the path, says which contract clauses are checked ([contracts](contracts.md#checking)). The default is `all`.
 
-For now, `tsootr run` uses the interpreter of the compiler, except for programs that [call C](interop.md#running-and-testing). It follows the same rules as the machine code of [`tsootr build`](#tsootr-build), but is much slower.
+`--sys-check`, written before the path, checks each access of [system code](system-layer.md#testing-system-code) to an address.
+
+For now, `tsootr run` uses the interpreter of the compiler, except for programs that [call C](interop.md#running-and-testing) or have system code, and with `--sys-check`. It follows the same rules as the machine code of [`tsootr build`](#tsootr-build), but is much slower.
 
 ## `tsootr equiv` flags
 

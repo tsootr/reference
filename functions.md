@@ -34,7 +34,7 @@ The rules for declarations, signatures, arguments, `comptime` parameters, closur
 
 ## `comptime` parameters
 
-1. A parameter marked `comptime` takes a value known during compilation: a literal, a module-level `val` or a field of one, a constant of a type such as `Int.MAX`, `Account.LIMIT` or `T.LIMIT`, another `comptime` parameter, an array of those, or a `comptime` expression ([metaprogramming](attributes.md#comptime)). Any other argument is an error (`E0410`).
+1. A parameter marked `comptime` takes a value known during compilation: a literal, a module-level `val` or a field of one, a constant of a type such as `Int.MAX`, `Account.LIMIT` or `T.LIMIT`, another `comptime` parameter, an array of those, or a `comptime` expression ([metaprogramming](attributes.md#comptime)). Any other argument is an error (`E0410`). The same holds for its default value.
 2. The type of a `comptime` parameter is `Int`, `Bool`, an enum without data, or a fixed-size array of those (`E0411`).
 3. `comptime` takes the place of a convention: a parameter can't be both `comptime` and `mut` or `own`, and the grammar has no way to write it.
 4. Inside the function, a `comptime` parameter is a constant and may be used where a constant is required, such as an array length or a type argument.
