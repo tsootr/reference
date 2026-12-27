@@ -86,6 +86,7 @@ The rules for `comptime`, reflection, derives, attributes and template literals.
 | `@inline`, `@inline(never)`, `@cold` | function | hints; they don't change behaviour |
 | `@tailrec` | function | [functions](functions.md#declarations) |
 | `@must_use` | function | ignoring the result is an error (`E0222`) |
+| `@no_alloc` | function, method of a trait | it can't reach an allocation (`E0312`); [memory](memory.md#functions-that-dont-allocate) |
 | `@deprecated("text")` | item | a use gives a warning with the text |
 | `@internal` | `pub` item | [modules](modules.md#visibility) |
 | `@open` | `pub` or `pub(pkg)` struct | every field has the struct's visibility; [types](types.md#structs) |

@@ -430,6 +430,16 @@ error[E0311]: `xs` passed as `mut` twice in the same call
 
 Rule: [memory](memory.md#exclusivity). Example: [06](https://github.com/tsootr/book/blob/main/06-memory.md#the-law-of-exclusivity).
 
+### E0312
+
+A function with [`@no_alloc`](memory.md#functions-that-dont-allocate) can reach an allocation, or a call that the compiler can't follow: of a C function, or of a method without the mark on a `dyn` value or a capability. The error shows the calls that lead there. Also the attribute on a C function, a `comptime fn` or `main`.
+
+```text
+error[E0312]: `next_slot` can't allocate, and this does
+  --> src/ring.tsr:31:14
+   = note: the calls: `next_slot`, `describe`
+```
+
 ## Functions
 
 ### E0410
@@ -1079,7 +1089,7 @@ A function with `@interrupt` that has another form than an interrupt needs, or t
 ```text
 error[E1908]: `on_timer` can't allocate, because an interrupt enters it
   --> src/timer.tsr:12:5
-  note: `on_timer` calls `note_time`, which allocates
+   = note: the calls: `on_timer`, `note_time`
 ```
 
 See [system layer](system-layer.md#interrupts).

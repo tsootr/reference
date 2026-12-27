@@ -107,3 +107,27 @@ The rules of ownership, copies, moves, borrows, exclusivity and destruction. The
 4. The value in a `Box` can be changed in place, when the `Box` can: `b.field = v`, `f(&b)`, or a `mut self` method. The value in an `Rc` or `Arc` can't (`E0120`).
 5. The value can't be moved out this way (`E0303`), so an `own` parameter of type `T` doesn't accept a wrapper (`E0201`). `into_inner()` takes the value out of a `Box`.
 6. When the type that a place expects isn't known yet, as for a parameter `x: T` of a generic function, the wrapper itself is passed.
+
+## Functions that don't allocate
+
+Some code must not ask for memory: code that an interrupt enters, code that holds a lock of the allocator, or a loop that has to take the same time in every round. `@no_alloc` on a function makes the compiler check this.
+
+```tsootr fragment
+/// The place for the next item. The scheduler calls it with a lock held.
+@no_alloc
+fn next_slot(mut ring: Ring) -> Option<Int> {
+    if ring.used == ring.slots.len() { return none; }
+    val at = (ring.first + ring.used) % ring.slots.len();
+    ring.used += 1;
+    some(at)
+}
+```
+
+1. A function with `@no_alloc` can't allocate, also not through the functions that it calls (`E0312`). The functions that it calls need no mark. The error is at the last place in the code of the program, and shows the calls that lead there.
+2. Every request for memory counts, also one that happens only sometimes, such as `push` on a list that has room. What only gives memory back doesn't count, even though the end of a very long chain of values can ask for a little when the stack is nearly used up. Neither does a copy of a `Str`, an `Rc` or an `Arc`, which shares the memory.
+3. A panic doesn't count from the moment it begins: its report, the values in the report of a contract, and the cleanup that belongs to it. A text that the function builds for a panic does count, as in `panic("no slot {n}")`.
+4. A closure that the function makes, or a function whose value it uses, counts as if it was called. A function value that it gets from elsewhere doesn't count: whoever made it answers for it. The same holds for what happens when such a value, or a `dyn` value from elsewhere, is destroyed.
+5. A method on a `dyn` value or of a capability can be called only if its declaration in the trait has `@no_alloc` too, because the implementation isn't known. The mark in a trait holds for every implementation, which doesn't repeat it. A call of a C function is an error.
+6. The attribute stands on a function or a method with a body, or on a method of a trait. It is an error on a C function, a `comptime fn` and `main` (`E0312`).
+7. Each copy of a generic function is checked by itself. Only functions that the program can reach are checked, because only for those everything that they call is known. A program or a test that reaches one is compiled, also by `tsootr run` and `tsootr test`.
+8. The answer doesn't depend on an optimisation: a call that would never happen counts, unless `if comptime` leaves it out.
