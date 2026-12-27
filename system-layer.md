@@ -62,7 +62,7 @@ Such a package will be able to do what C can: read and write any address, calcul
 /// Writes a byte to the serial port. Every byte is allowed, so every caller is.
 fn send(b: Byte) -> () {
     // Safety: 0x3F8 is the first serial port of this machine.
-    @system { sys.port_write(0x3F8, b) }
+    @system { sys.port_write<UInt8>(0x3F8, b) }
 }
 
 /// Safety: `page` came from `take_page`, and nothing uses it any more.
@@ -277,6 +277,7 @@ These are compiled straight to the instructions they name. They are the only pla
 | `sys.local_of<T>() -> UInt` | the address of the one `T` of the running thread, such as its part of the scheduler. All bytes are 0 at the start |
 | `sys.entry_args() -> (Int, sys.Ptr<sys.Ptr<Byte>>, sys.Ptr<sys.Ptr<Byte>>)` | the argument and environment vectors the operating system gave the process |
 | `sys.signal_return` | the return path a signal handler needs on Linux, so the runtime's handlers are ordinary `@extern_callback` functions |
+| `sys.port_read`, `sys.read_control`, `sys.interrupts_off` and others | [instructions for programs without an operating system](#instructions-of-the-processor) |
 | `sys.square_root(x: Float) -> Float` | the instruction for the square root |
 | `sys.stack_limit() -> UInt` | the address of the number that every function compares the stack pointer with ([LIR](https://github.com/tsootr/bootstrap/blob/main/docs/internals/specs/lir.md#the-stack-check)) |
 | `sys.start_thread(flags: UInt, stack: UInt, locals: UInt) -> Int` | starts a thread with the system call `clone`, on the stack that ends with the frame at `stack`. `locals` is the address of the memory for `local_of` |
@@ -378,6 +379,79 @@ fn show_panic(report: sys.PanicReport) -> Never {
 4. A report never allocates, and neither can the function that shows it (`E1907`). The numbers in the message of a panic of the language, such as `index 5 is out of bounds for length 3`, are written into memory that is kept for them, and so are the messages of `assert`, `todo` and `unreachable`, up to 1024 bytes each. A line longer than 256 bytes is cut.
 5. After a fatal error, the function runs on a small stack of its own, 16 KB, because the first one may be used up. When it panics itself, the processor stops: interrupts are turned off, and it halts for ever.
 6. At most eight panics can wait for each other, each caught by an `isolate` in a `drop` that runs because of the one before. One more is a fatal error.
+
+### Instructions of the processor
+
+Some things only an instruction can do, such as talking to a port or changing the table of pages. `std/sys` has a function for each. Each call becomes the instructions in the table, with the moves of their operands.
+
+| Function | Instruction |
+|---|---|
+| `@system fn port_read<T>(port: UInt16) -> T`, `@system fn port_write<T>(port: UInt16, x: T) -> ()` | `in` and `out`. `T` is `UInt8`, `UInt16` or `UInt32` |
+| `@system fn read_control(comptime n: Int) -> UInt`, `@system fn write_control(comptime n: Int, x: UInt) -> ()` | `mov` from and to a control register. `n` is 0, 2, 3, 4 or 8 for reading, and 0, 3, 4 or 8 for writing |
+| `@system fn read_msr(n: UInt32) -> UInt`, `@system fn write_msr(n: UInt32, x: UInt) -> ()` | `rdmsr` and `wrmsr`: the registers that belong to a model of the processor |
+| `fn cpuid(leaf: UInt32, part: UInt32 = 0) -> CpuId` | `cpuid`. The result has the fields `a`, `b`, `c` and `d` |
+| `@system fn load_gdt(table: Ptr<UInt>, size: Int) -> ()`, `@system fn load_idt(table: Ptr<UInt>, size: Int) -> ()` | `lgdt` and `lidt`: the tables of segments and of interrupts, with their size in bytes |
+| `@system fn load_segments(code: UInt16, data: UInt16) -> ()` | puts `code` into `cs`, and `data` into `ds`, `es` and `ss`. After `load_gdt`, they keep their old values until this call |
+| `@system fn load_task(segment: UInt16) -> ()` | `ltr`: the segment that names the stacks for interrupts |
+| `fn forget_page(at: UInt) -> ()` | `invlpg`: the processor looks up the page at this address again |
+| `fn interrupts_off() -> Bool` | `cli`. The result says whether interrupts were on before |
+| `@system fn interrupts_on() -> ()` | `sti` |
+| `@system fn wait_for_interrupt() -> ()` | `sti` and `hlt`: turns interrupts on, and stops the processor until one came |
+| `fn halt() -> Never` | `cli` and `hlt`, for ever |
+
+1. These functions exist for `none-x64`. In a program for another target, only `cpuid` can be used, because the system forbids the others (`E1906`). Only code that the program reaches counts, so a package can test the rest of its code on this computer.
+2. The number of a control register is known during compilation. One that the table doesn't name is an error (`E1302`). So is another type for a port (`E0604`).
+3. The compiler never removes such a call, repeats it, or moves it past another one or past a volatile access. `cpuid` is the only exception: a call whose result isn't used can be removed.
+4. `interrupts_off`, `interrupts_on`, `wait_for_interrupt`, `load_segments` and `write_control` are also a `sys.compiler_fence(.Sequential)`: what is written before them is in memory when they happen.
+5. No interrupt can come between the two instructions of `wait_for_interrupt`. A program that looks for work with interrupts off, finds none and then waits, therefore misses no interrupt. Interrupts stay on afterwards.
+6. `interrupts_on` is a `@system` function and `interrupts_off` isn't: turning them on lets other code run, which may use what the caller is changing.
+
+```tsootr fragment
+/// Calls `f` while no interrupt can come.
+fn without_interrupts<R>(f: fn() -> R) -> R {
+    val were_on = sys.interrupts_off();
+    defer {
+        // Safety: they were on before, so whoever called this expects them.
+        if were_on { @system { sys.interrupts_on(); } }
+    }
+    f()
+}
+```
+
+### Interrupts
+
+An interrupt makes the processor leave the running code at any instruction and enter a function of the program. `@interrupt` marks such a function. The program writes the address of its entry into the table of interrupts.
+
+```tsootr fragment
+@interrupt
+fn on_timer(at: sys.Interrupted) -> () {
+    // Safety: the memory exists once, and every access to it is atomic.
+    @system { _ = sys.atomic_add<UInt>(sys.static_of<Ticks>(), 1); }
+    end_of_interrupt();
+}
+
+@interrupt
+fn on_page_fault(at: sys.Interrupted, code: UInt) -> () {
+    // Safety: register 2 has the address of the last page fault.
+    val address = @system { sys.read_control(2) };
+    serial_number(address);
+    panic("page fault")
+}
+
+fn fill(mut table: InterruptTable) -> () {
+    table.set(14, sys.interrupt_entry(on_page_fault));
+    table.set(32, sys.interrupt_entry(on_timer));
+}
+```
+
+1. A function with `@interrupt` takes a `sys.Interrupted`, and a `UInt` as well when the processor gives an error code for this interrupt. It returns `()` or `Never`. It is a function of a module without type parameters, `with` and `fails` (`E1908`), in a package with system code (`E1901`).
+2. `sys.interrupt_entry(f)` gives the address of the entry of `f`, the name of such a function (`E1908`). On other targets it is an error (`E1906`). Whether an interrupt has an error code is up to the processor, so a function in the wrong place of the table is a mistake that the compiler can't find. The system code that loads the table answers for it.
+3. The entry saves every register that compiled code uses, those for floats included, and gives them back at the end. The interrupted code doesn't notice anything. Larger registers, such as those of AVX, aren't used by compiled code and aren't saved.
+4. `sys.Interrupted` is a `@repr(C)` struct with what the processor saved: `address`, `code_segment`, `flags`, `stack` and `stack_segment`, each a `UInt`. The function can read the fields. The interrupted code goes on with these values, so only a `@system` method, `at.go_on_with(next)`, changes them.
+5. The function runs on the stack that the processor chose: the interrupted one, or one that the table names. While it runs, the [limit of the stack](#the-image) is 0, so a stack that is used up isn't noticed. The entry restores the limit afterwards. A stack for interrupts needs a page below it that can't be used.
+6. The function can't allocate, also not through other functions (`E1908`), because the interrupted code may be doing the same. A text with `{…}` allocates, also in a call of `panic`. The compiler doesn't see that the function waits for a lock which the interrupted code holds: [this stays with the author](#what-system-code-has-to-leave-true).
+7. A panic in it never reaches the interrupted code. It is a [fatal error](#the-end-of-a-program): no `defer` and no `drop` runs, and the function for panics gets the report at once. The report shows the calls up to the interrupt, then the address that was interrupted, then the calls that led to the interrupted function. This last part is left out when the interrupted code ran with fewer rights.
+8. Other code can call such a function like any other, with `sys.Interrupted.example()`, whose fields are 0. So it can be tested on this computer, as long as it reaches no instruction of the processor. Then it is an ordinary call, and a panic in it an ordinary panic.
 
 ### Functions that the program supplies
 

@@ -1051,7 +1051,7 @@ See [system layer](system-layer.md#marks).
 
 ### E1906
 
-A program for a [target without an operating system](system-layer.md#what-the-target-has) uses something that the target doesn't have: tasks, functions that wait, a system call or a C function, or memory when no function supplies it. The error shows the calls that lead there. Also a call of `sys.start_value()` in a program for another target.
+A program for a [target without an operating system](system-layer.md#what-the-target-has) uses something that the target doesn't have: tasks, functions that wait, a system call or a C function, or memory when no function supplies it. The error shows the calls that lead there. Also a call of `sys.start_value()`, of an [instruction](system-layer.md#instructions-of-the-processor) or of `sys.interrupt_entry` in a program for another target.
 
 ```text
 error[E1906]: `none-x64` has no tasks
@@ -1071,6 +1071,18 @@ error[E1907]: the program has no function that reports a panic
 ```
 
 See [system layer](system-layer.md#functions-that-the-program-supplies).
+
+### E1908
+
+A function with `@interrupt` that has another form than an interrupt needs, or that allocates memory. Also `sys.interrupt_entry` with something else than the name of such a function.
+
+```text
+error[E1908]: `on_timer` can't allocate, because an interrupt enters it
+  --> src/timer.tsr:12:5
+  note: `on_timer` calls `note_time`, which allocates
+```
+
+See [system layer](system-layer.md#interrupts).
 
 ## Calling C
 
