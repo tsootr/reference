@@ -158,11 +158,29 @@ A function that is both `@builtin` and `@system` has a body for compiled program
 
 ### Memory layout
 
-System code exchanges structs with the kernel and with drivers, so their layout must be exact:
+System code exchanges structs with the kernel and with devices, so their layout must be exact. [`@repr(C)` and `@repr(packed)`](types.md#layout) fix it. System code can do more (*planned*):
 
-- `@repr(C)` lays out fields in declaration order with the alignment rules of the target's C calling convention ([05](https://github.com/tsootr/book/blob/main/05-structs-and-enums.md#memory-layout));
-- `@repr(C, overlay)` places every field at offset 0, for the few kernel and driver structs where several layouts share the same memory. Reading a field of an overlay struct is allowed only in system code;
-- `sys.size_of<T>()`, `sys.align_of<T>()` and `sys.offset_of<T>("field")` are compile-time constants. *Planned*: today the first two are computed when the program runs, and the third doesn't exist.
+1. `@repr(C, overlay)` places every field at the start, like a `union` in C, for memory that is seen in several ways. The size is that of the largest field, rounded up to a multiple of the largest alignment. The fields are those that `@repr(C)` allows. The attribute is allowed only in a package with system code (`E1901`).
+2. A value of such a struct is written with exactly one field (`E0210`): `Word { whole: 5 }`. The bytes that this field doesn't have are 0. Assigning to a field changes only its own bytes.
+3. Reading a field of it is allowed only in a `@system` block (`E1901`), also by a pattern, because the bytes may be no value of the field's type. For the same reason, `Plain` and `Copy` are the only traits that it can derive.
+4. `sys.size_of<T>()` and `sys.align_of<T>()` give the size and the alignment of a type, in bytes. For a type with a fixed layout they are constants: they can be a length, as in `[Byte; sys.size_of<Header>()]`, and stand in a `comptime assert`. The layout of every other type is known only when the program is compiled, so a constant that needs it is an error (`E1302`).
+5. `sys.offset_of<T>("field")` gives the byte at which a field starts. It is a constant too. `T` is a struct with one of these attributes (`E0201`). The name is a text that is known during compilation (`E0410`), and the struct has a field with it (`E0204`).
+6. `read` and `write` of an address work at every byte, so they can be used for a field of a packed struct. Atomic operations need an address that is a multiple of the size.
+7. There are no fields of single bits. Their order depends on the compiler of C, so a number and `<<`, `&` and `|` say more clearly which bits are meant.
+
+```tsootr fragment
+/// A register of a device: one number, or its four bytes.
+@repr(C, overlay)
+@derive(Plain)
+struct Register { whole: UInt32, bytes: [Byte; 4] }
+
+/// The byte `i` of a register.
+fn byte_of(r: Register, i: Int) -> Byte {
+    // Safety: any bytes are right for an array of bytes.
+    val all = @system { r.bytes };
+    all[i]
+}
+```
 
 ### Calling functions of the operating system and of drivers
 

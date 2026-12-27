@@ -33,10 +33,34 @@ The rules for structs, enums, methods, layout, traits and generics. The book exp
 ## Layout
 
 1. The compiler chooses the order of fields and the padding of a struct, and the representation of an enum. A program can't observe addresses.
-2. `@repr(C)` lays out a struct's fields in declaration order. Each field starts at a multiple of its alignment: the size of a number, the alignment of the element for an array, the largest field alignment for a struct. The size is rounded up to a multiple of the largest alignment.
-3. `@repr(packed)` lays out a struct's fields in declaration order with no padding. Reading a field copies it out, whatever its position.
-4. `@repr(C)` and `@repr(packed)` are allowed only on structs whose fields are all `Plain`.
-5. Viewing bytes as values of a type (`Buffer.view<U>`) requires a number type or a struct with `@repr(C)` or `@repr(packed)`.
+2. `@repr(C)` and `@repr(packed)` fix the layout of a struct, for bytes that something else reads or writes: a file format, a device, the operating system (*planned*, like the rest of this section). The types with a *fixed layout* are the integer and float types, `Bool`, `Char`, `sys.Ptr` and `sys.PtrMut`, arrays of such types, and the structs with one of these attributes. They have the same layout on every target.
+3. `@repr(C)` lays out the fields in declaration order, as a C compiler does. Each field starts at the next multiple of its alignment, and the size of the struct is rounded up to a multiple of its own alignment:
+
+   | Type | Size | Alignment |
+   |---|---|---|
+   | a number, `Bool`, `Char`, an address | 1, 2, 4, 8 or 16 bytes. `Bool` has 1, `Char` 4 and an address 8 | its size |
+   | `[T; N]` | `N` times the size of `T` | that of `T`, also when `N` is 0 |
+   | a struct with `@repr(C)` | as above; 0 without fields | the largest one of its fields; 1 without fields |
+   | a struct with `@repr(packed)` | the sum of its fields | 1 |
+
+4. `@repr(packed)` lays out the fields in declaration order without padding. A field can start at any byte. Reading, changing and lending it work as for every other struct.
+5. Every field of such a struct has a type with a fixed layout, and the struct has no type parameters, except for numbers such as `comptime N: Int`. Anything else is an error (`E1301`). So is one of these attributes on an enum, because bytes from elsewhere may be no variant of it. Use an integer, and `from_int` of an enum with `@repr(Int)`.
+6. The bytes of the padding have no defined value. A struct that leaves the program declares its padding as fields, such as `unused: [Byte; 3]`, and sets them to 0. Otherwise it may give away what was in memory before.
+7. Viewing bytes as values of a type (`Buffer.view<U>`) requires a type with a fixed layout for which all bytes are right. So it has no `Bool`, no `Char` and no address in it.
+
+```tsootr fragment
+/// The start of a network packet of the protocol UDP. Its numbers have the
+/// highest byte first.
+@repr(C)
+@derive(Plain)
+struct UdpHeader { from: UInt16, to: UInt16, length: UInt16, checksum: UInt16 }
+
+@repr(C)
+struct Padded { kind: Byte, size: UInt32 }          // 8 bytes: `size` starts at 4
+
+@repr(packed)
+struct Tight { kind: Byte, size: UInt32 }           // 5 bytes: `size` starts at 1
+```
 
 ## Type aliases
 
