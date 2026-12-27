@@ -24,7 +24,7 @@ The rules for structs, enums, methods, layout, traits and generics. The book exp
 ## Methods
 
 1. Methods are declared in `impl T { … }`. A type may have several such blocks, all in the module that declares the type (`E0607`).
-2. A method's first parameter is `self`, `mut self` or `own self`, with the conventions of [memory](memory.md#parameter-conventions). A function in an `impl` block without `self` is an associated function, called as `T.name(…)` and not on a value (`E0204`).
+2. A method's first parameter is `self`, `mut self` or `own self`, with the conventions of [memory](memory.md#parameter-conventions). `self` at another place, or in a function outside an `impl` block or a trait, is an error (`E0124`). A function in an `impl` block without `self` is an associated function, called as `T.name(…)` and not on a value (`E0204`).
 3. An `impl` block may declare associated constants, always with their type: `val NAME: T = expr;`. A constant is read as `T.NAME`, and can't be changed (`E0120`).
 4. In an `impl` block, `Self` denotes the implementing type. It stands wherever the name of that type can: `Self { … }`, `Self.NAME`, and `Self` alone as the value of a struct without fields.
 5. The methods, functions and constants in the `impl T` blocks of a type have different names, also when they are in different blocks (`E1210`). `impl Id<Int>` and `impl Id<Str>` are blocks for different types, so both may declare the same name. A function without `self` or a constant can't have the name of a variant of the type.

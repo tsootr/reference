@@ -89,7 +89,7 @@ Rule: [names and bindings](names-and-bindings.md#bindings). Example: [02](https:
 
 ### E0123
 
-A name visible from an enclosing block of the same function is declared again, or a loop has the label of a loop around it.
+A name visible from an enclosing block of the same function is declared again, a capture list has the same name twice, or a loop has the label of a loop around it.
 
 ```text
 error[E0123]: `total` is already declared on line 2, in an enclosing block
@@ -100,7 +100,7 @@ Names from the prelude are not affected: a declaration may hide them ([modules](
 
 ### E0124
 
-A name that isn't declared in an enclosing block, in the module, by an import or in the prelude; `self` outside a method; or a name that refers to the wrong kind of thing, such as a function or a module where a type is expected, a name in `@derive(…)` that isn't a derive, a trait as the type of an `impl`, an associated type in it, a trait that isn't a capability after `with` or `using`, a variable of the function around a nested function, or an associated type such as `A.Item` that the type doesn't have. The message suggests a similar name in scope.
+A name that isn't declared in an enclosing block, in the module, by an import or in the prelude; `self` outside a method, or as a parameter that isn't the first one of a method; or a name that refers to the wrong kind of thing, such as a function or a module where a type is expected, a name in `@derive(…)` that isn't a derive, a trait as the type of an `impl`, an associated type in it, a trait that isn't a capability after `with` or `using`, a variable of the function around a nested function, or an associated type such as `A.Item` that the type doesn't have. The message suggests a similar name in scope.
 
 ```text
 error[E0124]: no type `Usr` in scope
@@ -300,7 +300,7 @@ The specifiers and their types: [str](https://github.com/tsootr/std-docs/blob/ma
 
 ### E0218
 
-Nothing in the function says what a type is: that of a variable or a value, or a type argument of a call. The type of a value before `.name`, `+` or `[…]`, of one that is called, that a `for` goes through or that a pattern takes apart, must be known at that place: in `val f = fn(x) => x.name;` the closure has to say it, `fn(x: User) => …`. A declaration without a value needs a type: `val x: Int;`. Or `.Red` stands where no type is expected, so nothing says which enum it belongs to.
+Nothing in the function says what a type is: that of a variable or a value, or a type argument of a call. The type of a value before `.name`, `?.name`, `+` or `[…]`, of one that is called, that a `for` goes through or that a pattern takes apart, must be known at that place: in `val f = fn(x) => x.name;` the closure has to say it, `fn(x: User) => …`. A declaration without a value needs a type: `val x: Int;`. Or `.Red` stands where no type is expected, so nothing says which enum it belongs to.
 
 ```text
 error[E0218]: nothing says what the type of `xs` is: only `List<_>` is known

@@ -57,7 +57,7 @@ Generic length parameters, `<comptime N: Int>`, follow the same rules and are in
 1. A closure is *non-escaping* when it is passed directly as an argument to a parameter that the callee doesn't store, return or send to a task. Every other closure is *escaping*, except in [a chain of iterators](#closures-in-a-chain).
 2. A non-escaping closure borrows the variables it uses: read-only, or exclusively when it assigns to them or passes them as `mut`. Assigning to a variable of the enclosing function requires that variable to be `mut`. The borrows last for the duration of the call.
 3. An escaping closure copies the values it uses whose types are [copied implicitly](memory.md#plain-types-and-copies) and moves the other values on their last use; any other use needs an explicit `.copy()`. It can't change variables of the enclosing function (`E0305`).
-4. A capture list `fn[name = expr, other](…)` replaces the inferred captures: each entry captures `expr` (or the variable of that name) by value.
+4. A capture list `fn[name = expr, other](…)` replaces the inferred captures: each entry captures `expr` (or the variable of that name) by value. Two entries can't have the same name (`E0123`).
 5. A closure is `Send` when all its captures are `Send`. One that isn't `Send` can't be stored, returned or given to an `own` parameter ([concurrency](concurrency.md#send)). A closure is never `Copy`, because its type doesn't say what it captured: `f.copy()` is an error (`E0204`). Several owners can share a struct that holds one, in an `Rc`.
 
 ### Closures in a chain
