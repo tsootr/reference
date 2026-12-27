@@ -73,6 +73,26 @@ fn give_back(page: sys.PtrMut<Page>) -> () {
 }
 ```
 
+### Addresses and tasks
+
+An address doesn't say who may use the memory behind it. So a value that contains one stays in its task, until somebody who has checked the type says otherwise.
+
+1. `sys.Ptr<T>` and `sys.PtrMut<T>` aren't [`Send`](concurrency.md#send), and neither is a type that contains one. Such a value can't cross into another task (`E0902`).
+2. `@system impl Send for Type {}` says that a type is `Send` although it contains addresses. It is allowed in a package with system code, in the module that declares the type. Without `@system`, it stays an error (`E0609`).
+3. Whoever writes it promises two things: a value can be used and destroyed by another task than the one that made it, and several tasks can read it at the same time. A comment that begins with `Safety:` stands before it and says why both are true.
+4. The promise is only about the addresses. Every other field still has to be `Send`, and so does the type that an address points to. For a type parameter this needs a bound, as in `@system impl<T: Send> Send for Shared<T> {}`. A missing one is an error (`E0609`).
+5. An address that was turned into a number with `addr()` is a number, and numbers are `Send`. A type that keeps an address keeps it as a `Ptr` or `PtrMut`, so that these rules see it.
+
+```tsootr fragment
+/// Pages of memory that one task fills and another one reads.
+pub struct Pages { first: sys.PtrMut<Byte>, count: Int }
+
+// Safety: a `Pages` is the only owner of its memory, which any thread can
+// give back. Only methods with `mut self` write to it.
+@system
+impl Send for Pages {}
+```
+
 ### What stays checked
 
 System code adds abilities and switches no check off. Types, the ownership of ordinary values, bounds of lists and arrays, and overflow are checked in a `@system` block as everywhere else.
