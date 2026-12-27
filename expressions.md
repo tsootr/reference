@@ -103,6 +103,18 @@ The rules for conditions, pattern tests, `match`, loops, labels and indexing. Th
 1. `return` without a value returns `()`. `return e` returns `e`, which has the declared return type. It can't leave an expression that isn't in the body of a function: a `comptime` expression, a contract or a clause, or the value of a constant, a field or a parameter (`E0207`). It can't leave a [`defer`](memory.md#defer-and-errdefer) either.
 2. In a function that `fails`, `fail e` ends the function with the error `e` ([errors](errors.md)).
 
+## Arrays of one value
+
+1. `[value; count]` is an array with `count` items. `value` is evaluated once, and each item is a copy of it, so its type implements `Copy` (`E0604`). `count` is a [length](types.md#length-parameters).
+2. In `[none; count]`, where `none` itself is written, every item is `none`, and the type doesn't need `Copy`. This holds for no other value, also not for a variable that contains `none`.
+
+   ```tsootr
+   struct Task { name: Str }
+
+   mut tasks: [Option<Task>; 8] = [none; 8];
+   tasks[2] = some(Task { name: "shell" });
+   ```
+
 ## Indexing and bounds checks
 
 1. `xs[i]` on a list, an array or `Bytes` panics when `i` is outside `0..len`. Map lookups return an `Option` instead ([std/map](https://github.com/tsootr/std-docs/blob/main/map.md)).
