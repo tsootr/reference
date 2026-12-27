@@ -2,39 +2,41 @@
 
 One binary does everything: compiler, build system, package manager, formatter, linter, test runner, documentation generator and language server.
 
+A command or a flag marked *planned* doesn't exist yet, and `tsootr` refuses it.
+
 | Command | Description |
 |---|---|
-| `tsootr new <name> [--lib\|--service]` | create a project (`--service` adds an HTTP skeleton, Dockerfile and `AGENTS.md`) |
+| `tsootr new <name> [--lib\|--service]` | create a project with a program that runs, or with `--lib` a library with a test. `--service` adds an HTTP skeleton, Dockerfile and `AGENTS.md` (*planned*) |
 | `tsootr run [path] [-- args]` | build (debug) and run the package, or a single file ([below](#tsootr-run)) |
 | `tsootr build [flags] [path]` | build binaries, into `target/debug/` or `target/release/` ([below](#tsootr-build)) |
 | `tsootr check [path] [--format json]` | type check and lint without generating code (fast; [below](#tsootr-check)) |
 | `tsootr test [filter] [flags]` | run tests (see below) |
-| `tsootr bench [filter] [--save n] [--compare n]` | run benchmarks |
-| `tsootr fuzz <name> [--time 60s]` | coverage-guided fuzzing |
-| `tsootr equiv [symbol…] [flags]` | compare the behaviour of changed functions with an earlier git revision (see below) |
+| `tsootr bench [filter] [--save n] [--compare n]` | run benchmarks (*planned*) |
+| `tsootr fuzz <name> [--time 60s]` | coverage-guided fuzzing (*planned*) |
+| `tsootr equiv [symbol…] [flags]` | compare the behaviour of changed functions with an earlier git revision (see below) (*planned*) |
 | `tsootr fmt [--check]` | format sources |
-| `tsootr fix [--edition e] [--rename old=new]` | apply compiler fix-its / edition migrations; update imports after a dependency is renamed |
-| `tsootr doc [--open] [--format md\|json\|html]` | generate documentation |
-| `tsootr add <pkg>[@ver]` / `tsootr remove <pkg>` | manage dependencies |
-| `tsootr update [pkg]` | update the lock file |
-| `tsootr vendor` | copy dependencies into `vendor/` |
-| `tsootr audit [caps]` | vulnerability advisories / capability usage per dependency |
+| `tsootr fix [--edition e] [--rename old=new]` | apply compiler fix-its / edition migrations; update imports after a dependency is renamed (*planned*) |
+| `tsootr doc [--open] [--format md\|json\|html]` | generate documentation (*planned*) |
+| `tsootr add <pkg>[@ver]` / `tsootr remove <pkg>` | manage dependencies (*planned*) |
+| `tsootr update [pkg]` | update the lock file (*planned*) |
+| `tsootr vendor` | copy dependencies into `vendor/` (*planned*) |
+| `tsootr audit [caps]` | vulnerability advisories / capability usage per dependency (*planned*) |
 | `tsootr expand <file>` | print the code that each derive generates for the types of a file; for a derive that is built into the compiler, code that does the same |
 | `tsootr parse <file> [--tree]` | report syntax errors; `--tree` prints the syntax tree (for working on the compiler) |
 | `tsootr dump sir [--raw] [path]` | print the compiler's intermediate code of a package or a file that checks without errors; `--raw` prints it before the ownership pass; a function the compiler can't lower yet is printed without its body, with the reason ([SIR](https://github.com/tsootr/bootstrap/blob/main/docs/internals/specs/sir.md); for working on the compiler) |
 | `tsootr dump lir [--bin name] [path]` | print the low-level code of a program ([LIR](https://github.com/tsootr/bootstrap/blob/main/docs/internals/specs/lir.md)) |
 | `tsootr explain <code>` | explain a diagnostic |
-| `tsootr query '<q>'` / `tsootr context <symbol>` | structured code queries for tools and AI agents |
-| `tsootr lsp` | language server |
-| `tsootr repl` | interactive REPL |
-| `tsootr watch [cmd]` | re-run a command on file changes |
-| `tsootr db migrate\|new\|status` | SQL migrations ([std/sql](https://github.com/tsootr/std-docs/blob/main/sql.md#migrations)); `migrate --resolved <name>` marks a migration that stopped partway as complete, after a repair by hand |
-| `tsootr wire snapshot\|check` | record the layout of public `Wire` types in `wire.lock` / fail on incompatible changes ([std/wire](https://github.com/tsootr/std-docs/blob/main/wire.md#the-compatibility-check)) |
-| `tsootr wire schema <Type> [--format json\|proto]` | export a type's schema, for example as a `.proto` file |
-| `tsootr gen proto <file.proto>` | generate Tsootr types from a Protocol Buffers schema |
-| `tsootr ci` | fmt check, check, lint, `wire check`, deterministic tests, doc tests (`test --docs`), audit, release build |
-| `tsootr debug dump <pid>` | dump the task tree of a running process |
-| `tsootr gpu info` | list the GPUs, backends, drivers and features the program would see |
+| `tsootr query '<q>'` / `tsootr context <symbol>` | structured code queries for tools and AI agents (*planned*) |
+| `tsootr lsp` | language server (*planned*) |
+| `tsootr repl` | interactive REPL (*planned*) |
+| `tsootr watch [cmd]` | re-run a command on file changes (*planned*) |
+| `tsootr db migrate\|new\|status` | SQL migrations ([std/sql](https://github.com/tsootr/std-docs/blob/main/sql.md#migrations)); `migrate --resolved <name>` marks a migration that stopped partway as complete, after a repair by hand (*planned*) |
+| `tsootr wire snapshot\|check` | record the layout of public `Wire` types in `wire.lock` / fail on incompatible changes ([std/wire](https://github.com/tsootr/std-docs/blob/main/wire.md#the-compatibility-check)) (*planned*) |
+| `tsootr wire schema <Type> [--format json\|proto]` | export a type's schema, for example as a `.proto` file (*planned*) |
+| `tsootr gen proto <file.proto>` | generate Tsootr types from a Protocol Buffers schema (*planned*) |
+| `tsootr ci` | fmt check, check, lint, `wire check`, deterministic tests, doc tests (`test --docs`), audit, release build (*planned*) |
+| `tsootr debug dump <pid>` | dump the task tree of a running process (*planned*) |
+| `tsootr gpu info` | list the GPUs, backends, drivers and features the program would see (*planned*) |
 
 ## `tsootr.toml`
 
@@ -143,16 +145,17 @@ A lint finds code that is allowed and is probably a mistake. `tsootr check` runs
 | `--json` | print one JSON object per test (see below) |
 | `--cases <n>` | run each [property test](testing.md#property-tests) for `n` inputs |
 | `--seed <n>` / `--seed random` | other inputs for the property tests; the default seed is 0 |
-| `--deterministic` / `--explore <n>` | deterministic scheduler, interleaving exploration. `--seed` also chooses the interleaving |
+| `--deterministic` | tasks run in a fixed order; for now they always do in tests |
+| `--explore <n>` | run each test under `n` interleavings of its tasks. `--seed` also chooses the interleaving (*planned*) |
 | `--integration` | include `@integration` tests |
 | `--docs [paths]` | test the code blocks of Markdown documentation instead of the source: compile every `tsootr` and `tsootr no_run` block, run the `tsootr` ones and compare their output; check that `compile_fail` blocks fail with their error code. Default paths: `docs/` and `examples/`. Rules: [doc tests](https://github.com/tsootr/bootstrap/blob/main/docs/internals/specs/doc-tests.md) |
 | `--update-snapshots` | store the new text of every [snapshot](testing.md#snapshots) that changed |
 | `--contracts=all\|pub\|none` | which contract clauses are checked ([contracts](contracts.md#checking)); the default is `all` |
-| `--coverage [--html]` | coverage report |
-| `--mutate` | mutation testing |
-| `--leaks` | report `Rc` cycles and tasks still alive |
-| `-j <n>` | parallelism |
-| `--gpu=cpu` / `--gpu=all` | run tests that provide `CpuGpu` only on the CPU (default), or again on every GPU backend of the machine ([19](https://github.com/tsootr/book/blob/main/19-gpu-programming.md#testing-without-a-gpu)) |
+| `--coverage [--html]` | coverage report (*planned*) |
+| `--mutate` | mutation testing (*planned*) |
+| `--leaks` | report `Rc` cycles and tasks still alive (*planned*) |
+| `-j <n>` | parallelism (*planned*) |
+| `--gpu=cpu` / `--gpu=all` | run tests that provide `CpuGpu` only on the CPU (default), or again on every GPU backend of the machine ([19](https://github.com/tsootr/book/blob/main/19-gpu-programming.md#testing-without-a-gpu)) (*planned*) |
 
 With `--json`, each test, or each row of a table, is one line with one object. An error of the check is one line too, as in `tsootr check --format json`.
 
@@ -182,6 +185,8 @@ For now, `tsootr run` uses the interpreter of the compiler, except for programs 
 
 ## `tsootr equiv` flags
 
+*Planned.*
+
 Without a symbol, it checks every function whose body changed since the base revision ([11](https://github.com/tsootr/book/blob/main/11-testing.md#old-and-new-version-of-a-function-tsootr-equiv)).
 
 | Flag | Effect |
@@ -200,10 +205,10 @@ The exit code is 0 if no difference was found and 1 if there is one. Functions t
 | `TSOOTR_STD` | a directory with the sources of the standard library, used instead of the copy inside the `tsootr` binary (for working on the library). Its errors are reported with those of the package |
 | `TSOOTR_WORKERS` | scheduler worker threads |
 | `TSOOTR_IO` | who does the calls for files that may take long, on Linux: helper threads (`epoll`) or the kernel (`uring`). By default, the kernel does them in a program with two or more workers |
-| `TSOOTR_BACKTRACE=1` | capture backtraces for errors |
-| `TSOOTR_TRACE=tasks` | task lifecycle tracing |
-| `TSOOTR_SHUTDOWN_GRACE` | graceful shutdown timeout |
-| `TSOOTR_ALLOC_STATS=1` | allocator statistics at exit |
-| `TSOOTR_GPU` | choose the GPU or NPU: `cuda:0`, `vulkan:1`, `metal`, `ascend:0`, `cpu` ([gpu](https://github.com/tsootr/std-docs/blob/main/gpu.md#devices)) |
-| `TSOOTR_TRACE=gpu` | trace GPU launches, copies and waits |
-| `TSOOTR_GPU_TUNE=off` | use default kernel variants instead of measuring ([gpu/ops](https://github.com/tsootr/std-docs/blob/main/gpu-ops.md#speed)) |
+| `TSOOTR_BACKTRACE=1` | capture backtraces for errors (*planned*) |
+| `TSOOTR_TRACE=tasks` | task lifecycle tracing (*planned*) |
+| `TSOOTR_SHUTDOWN_GRACE` | graceful shutdown timeout (*planned*) |
+| `TSOOTR_ALLOC_STATS=1` | allocator statistics at exit (*planned*) |
+| `TSOOTR_GPU` | choose the GPU or NPU: `cuda:0`, `vulkan:1`, `metal`, `ascend:0`, `cpu` ([gpu](https://github.com/tsootr/std-docs/blob/main/gpu.md#devices)) (*planned*) |
+| `TSOOTR_TRACE=gpu` | trace GPU launches, copies and waits (*planned*) |
+| `TSOOTR_GPU_TUNE=off` | use default kernel variants instead of measuring ([gpu/ops](https://github.com/tsootr/std-docs/blob/main/gpu-ops.md#speed)) (*planned*) |

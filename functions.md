@@ -60,6 +60,22 @@ Generic length parameters, `<comptime N: Int>`, follow the same rules and are in
 4. A capture list `fn[name = expr, other](…)` replaces the inferred captures: each entry captures `expr` (or the variable of that name) by value.
 5. A closure is `Send` when all its captures are `Send`. One that isn't `Send` can't be stored, returned or given to an `own` parameter ([concurrency](concurrency.md#send)). A closure is never `Copy`, because its type doesn't say what it captured: `f.copy()` is an error (`E0204`). Several owners can share a struct that holds one, in an `Rc`.
 
+### Closures in a chain
+
+*Planned.* Today every closure given to `filter`, `map` and the other [adapters](https://github.com/tsootr/std-docs/blob/main/iter.md#adapters-lazy-return-a-new-iterator) is escaping, because the adapter keeps it. In a chain that is used up where it is written, nothing keeps it longer than the expression:
+
+```tsootr fragment
+fn rising(xs: List<Int>) -> Int => (1..xs.len()).filter(fn(i) => xs[i] > xs[i - 1]).count();
+```
+
+1. A *chain* is an iterator with adapters of `Iterator` called directly on it, one after another. It is *used up in place* when a method of `Iterator` that returns no iterator, such as `count` or `collect`, is called directly on it, or when it stands after the `in` of a `for` loop.
+2. A closure written as the argument of an adapter in such a chain borrows the variables it uses. The borrows are read-only, and last until the chain is used up; in a `for` loop, until the loop ends. Nothing may change these variables before that (`E0310`): neither the last closure of the chain nor the body of the loop.
+3. Such a closure can't change variables of the enclosing function (`E0305`), because an adapter runs its closure later than it is written.
+4. A chain written as the argument of `zip` or `chain` is a part of the chain around it.
+5. A chain that is stored in a variable, returned or given to another function isn't used up in place. Its closures are escaping.
+6. The closures of a chain may use values that aren't `Send`, because no function value is kept. After `par()`, they are used by several tasks, so what they use must be `Send` (`E0902`).
+7. An implementation of `Iterator` gives only `Item` and `next`. It can't replace the adapters and the other methods of the trait, so each call is known to follow these rules.
+
 ## Function types
 
 1. A function type is written `fn(T1, T2) -> R`, with the return type always present. It may carry parameter conventions and a `fails` clause: `fn(mut List<Int>) -> ()`, `fn(Str) -> Int fails ParseError`.
