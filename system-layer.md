@@ -14,7 +14,7 @@ Ordinary Tsootr deliberately can't express any of this: it has no addresses, no 
 
 ## Where system code is allowed
 
-In the standard library and the runtime, a function, `impl` block or type marked `@system` may use the features of this chapter. Packages with a permission have [stricter marks](#marks). They replace these ones step by step (*planned*): `std/sys` and a large part of the runtime already have them. Everywhere else, the compiler refuses `@system`:
+In the standard library and the runtime, a function, `impl` block or type marked `@system` may use the features of this chapter. Packages with a permission have [stricter marks](#marks). They replace these ones step by step (*planned*): `std/sys` and the runtime already have them. Everywhere else, the compiler refuses `@system`:
 
 ```
 error[E1901]: only a package with `[system] code = true` can contain system code
