@@ -20,7 +20,7 @@ A command or a flag marked *planned* doesn't exist yet, and `tsootr` refuses it.
 | `tsootr add <pkg>[@ver]` / `tsootr remove <pkg>` | manage dependencies (*planned*) |
 | `tsootr update [pkg]` | update the lock file (*planned*) |
 | `tsootr vendor` | copy dependencies into `vendor/` (*planned*) |
-| `tsootr audit --system [path] [--format json]` | list the system code of a package and its dependencies ([below](#tsootr-audit---system)) (*planned*) |
+| `tsootr audit --system [path] [--std] [--format json]` | list the system code of a package and its dependencies ([below](#tsootr-audit---system)) |
 | `tsootr audit [caps]` | vulnerability advisories / capability usage per dependency (*planned*) |
 | `tsootr expand <file>` | print the code that each derive generates for the types of a file; for a derive that is built into the compiler, code that does the same |
 | `tsootr parse <file> [--tree]` | report syntax errors; `--tree` prints the syntax tree (for working on the compiler) |
@@ -124,18 +124,16 @@ $ gdb target/debug/app
 
 ## `tsootr audit --system`
 
-*Planned.*
-
 `tsootr audit --system` lists the [system code](system-layer.md#system-code-in-packages) of a package and of the packages it depends on, each with its `Safety:` text. Whoever reviews a package reads this list first, because the compiler can't check these places.
 
 ```
 $ tsootr audit --system
 github.com/acme/virtio 1.2.0, not allowed
-  src/queue/queue.tsr:41  @system fn give_back
+  ../virtio/src/queue/queue.tsr:41  @system fn Pages.give_back
       `page` came from `take_page`, and nothing uses it any more.
-  src/queue/queue.tsr:44  block in give_back
+  ../virtio/src/queue/queue.tsr:44  block in Pages.give_back
       the caller answers for `page`, so it can join the free ones.
-  src/queue/queue.tsr:80  @system impl Send for Pages
+  ../virtio/src/queue/queue.tsr:80  @system impl Send for Pages
       a `Pages` is the only owner of its memory, which any thread can give back.
   1 function, 1 block, 1 impl; 9 of 212 lines are system code (4%)
 
@@ -143,26 +141,26 @@ github.com/acme/virtio 1.2.0, not allowed
 ```
 
 1. The path means the same as for [`tsootr check`](#tsootr-check). A `.tsr` file outside a package has no system code, so it is refused.
-2. The list has the package, or each member of the workspace, and then every package it depends on, also through others. What a package needs only for its own tests is left out. A package without system code is only counted.
-3. A package with system code is listed whether or not `allow` names it, so that it can be reviewed first. When the package that is built doesn't name it, the list says "not allowed".
+2. The list has the package, or each member of the workspace, and then every package it depends on, also through others. What a package needs only for its own tests is left out. A package without system code is only counted. One with `code = true` is listed even without an entry, because `allow` has to name it.
+3. A package with system code is listed whether or not `allow` names it, so that it can be reviewed first. When a package that is built needs it and doesn't name it, the list says "not allowed".
 4. An entry is a `@system` function, a `@system` block or a `@system impl`. The entries of a package are in the order of their files and lines. A block inside another one is an entry too.
-5. An entry has its place, what it is, and its `Safety:` text without that word. For a block, it also names the function around it. A missing text is shown as "no `Safety:` text".
-6. Code that only tests use is left out: `test` blocks and files named `*_test.tsr`.
+5. An entry has its place, written as in an error, what it is, and its `Safety:` text without that word, up to the first empty line. For a block, it also names the function or the derive around it. A method has the name of its type, as in `Pages.next`. A missing text is shown as "no `Safety:` text".
+6. Code that only tests use is left out: `test` blocks, files named `*_test.tsr`, and the directory `tests/`.
 7. A line of code is a line with more than spaces and comments. It is system code if a part of a `@system` block is on it. The body of a `@system` function counts only where it has blocks.
 8. The standard library is the same for every program, so the list doesn't have it. `--std` lists it instead of a package.
 9. Functions of C aren't listed. The section `[interop]` of a package says whether it calls any ([calling C](interop.md)).
 10. The list goes to standard output. With `--format json`, it is one JSON object per line and nothing else: one for each entry, and one for each package after its entries.
-11. The package doesn't have to be free of errors, but every file has to parse. The exit code is 0 when the list is complete, 1 when there are syntax errors, which are reported instead, and 2 when the command couldn't run.
+11. The packages don't have to be free of errors. But every file has to parse, and every `tsootr.toml` has to be right, except for its `allow`. Otherwise these errors are reported instead of the list. The exit code is 0 with a list, 1 with such errors, and 2 when the command couldn't run.
 
 | Object | Field | Value |
 |---|---|---|
 | entry | `kind` | `"function"`, `"block"` or `"impl"` |
 | | `package`, `file`, `line` | where it is |
-| | `name` | the function, or the function around a block, or the text of the `impl` up to its body. `null` for a block outside a function |
+| | `name` | the function, or the function or derive around a block, or the text of the `impl` up to its body. `null` for a block outside of both |
 | | `safety` | the text, or `null` if it is missing |
 | package | `kind` | `"package"` |
 | | `package`, `version` | its path and its version |
-| | `allowed` | whether the package that is built names it in `allow`; for that package itself, whether it has `code = true` |
+| | `allowed` | whether every package that is built and needs it names it in `allow`; for a package that is built, whether it has `code = true` |
 | | `functions`, `blocks`, `impls` | how many entries it has |
 | | `lines`, `system_lines` | its lines of code, and those that are system code |
 

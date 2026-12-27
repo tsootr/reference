@@ -27,11 +27,11 @@ Two rules keep the system layer from leaking into ordinary code:
 - **System types never cross the boundary.** `sys.Ptr<T>`, `sys.Library` and every other type of this chapter can appear in a public signature only if the function is `@system` (`E1902`). Ordinary code can't call such a function, so it never holds an address.
 - **Every system function states its contract.** A `Safety:` paragraph in its documentation says what the caller has to make sure of ("`file` is open, and nobody uses it afterwards"). A missing one is an error (`E1905`).
 
-`tsootr audit --system --std` lists the system code of the standard library with its `Safety:` texts, for review (*planned*).
+`tsootr audit --system --std` lists the system code of the standard library with its `Safety:` texts, for review.
 
 ## System code in packages
 
-A package can contain system code when it asks for it, for programs such as drivers and kernels. Still *planned* are the [tools](#tools) and some of the functions of `sys` below.
+A package can contain system code when it asks for it, for programs such as drivers and kernels. Still *planned* are [`--sys-check`](#tools) and some of the functions of `sys` below.
 
 Such a package will be able to do what C can: read and write any address, calculate addresses, take and return memory by hand, see bytes as another type, choose exact layouts, and use the instructions of the processor. The dangerous lines are marked, and everything around them stays ordinary Tsootr.
 
@@ -118,10 +118,8 @@ When a block relies on a field, such as a length that belongs to an address, tha
 
 ### Tools
 
-*Planned*, except for the corrections.
-
 - `tsootr audit --system` lists every mark with its `Safety:` text, for the package and its dependencies, and the share of system code in each ([its rules](cli.md#tsootr-audit---system)).
-- `tsootr test` turns `--sys-check` on for a package with system code ([below](#testing-system-code)).
+- `tsootr test` turns `--sys-check` on for a package with system code ([below](#testing-system-code)) (*planned*).
 - The errors for a missing mark or permission offer the correction.
 
 ## What system code adds
