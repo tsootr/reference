@@ -1016,7 +1016,7 @@ A `re"…"` literal that isn't a valid pattern, uses an unknown group name, or u
 
 ### E1901
 
-`@system` or an import of `std/sys` in a package without `[system] code = true`, or in a single file. A dependency that contains system code and isn't named in `allow`. `@builtin`, or an import of `std/runtime`, outside the standard library. Inside the standard library, `@builtin` on a name the compiler doesn't know, on a method of a type that isn't built in, or on a function that has a body and isn't `@system`. Also a function of `std/sys` in code that isn't `@system`.
+`@system` or an import of `std/sys` in a package without `[system] code = true`, or in a single file. A dependency that contains system code and isn't named in `allow`. `@builtin`, or an import of `std/runtime`, outside the standard library. Inside the standard library, `@builtin` on a name the compiler doesn't know, or on a method of a type that isn't built in. Also a `@system` function that is used outside a `@system` block.
 
 ```text
 error[E1901]: only a package with `[system] code = true` can contain system code

@@ -14,20 +14,20 @@ Ordinary Tsootr deliberately can't express any of this: it has no addresses, no 
 
 ## Where system code is allowed
 
-In the standard library and the runtime, a function, `impl` block or type marked `@system` may use the features of this chapter. Packages with a permission have [stricter marks](#marks). They replace these ones step by step (*planned*): `std/sys` and the runtime already have them. Everywhere else, the compiler refuses `@system`:
+The standard library, the runtime and packages with a [permission](#permission) may use the features of this chapter, in code with the right [marks](#marks). Everywhere else, the compiler refuses `@system`:
 
 ```
 error[E1901]: only a package with `[system] code = true` can contain system code
 ```
 
-`std/sys` is refused in the same way, and only the standard library can import `std/runtime`. A function of the standard library that uses a built-in function of `std/sys` must be `@system` (`E1901`).
+`std/sys` is refused in the same way, and only the standard library can import `std/runtime`.
 
 Two rules keep the system layer from leaking into ordinary code:
 
-- **System types never cross the boundary.** `sys.Ptr<T>`, `sys.Library` and every other type of this chapter can appear only in non-public items of system modules. A public function of the standard library always has an ordinary signature, so no program and no package ever holds an address (`E1902`).
-- **Every system function states its contract.** A `@system` function starts its doc comment with a `Safety:` paragraph that says what it relies on ("`fd` is an open descriptor owned by this `File`"). The `system-undocumented` lint makes a missing paragraph an error in the standard library.
+- **System types never cross the boundary.** `sys.Ptr<T>`, `sys.Library` and every other type of this chapter can appear in a public signature only if the function is `@system` (`E1902`). Ordinary code can't call such a function, so it never holds an address.
+- **Every system function states its contract.** A `Safety:` paragraph in its documentation says what the caller has to make sure of ("`file` is open, and nobody uses it afterwards"). A missing one is an error (`E1905`).
 
-`tsootr audit --system` lists every `@system` item of the standard library with its `Safety:` paragraph, for review.
+`tsootr audit --system` lists all system code with its `Safety:` texts, for review (*planned*).
 
 ## System code in packages
 
@@ -267,7 +267,7 @@ The system layer is for talking to the kernel and to drivers, not for speed. Cod
 - **One language down to the kernel.** The promise of [chapter 18](https://github.com/tsootr/book/blob/main/18-writing-libraries.md) is that no part of a Tsootr program needs another language. The runtime and the driver bindings are the hardest test of it; writing them in a restricted form of Tsootr keeps one compiler, one build and one set of tools for everything, and lets the compiler see across the boundary (inlining a system call wrapper into the reactor).
 - **Restricted to the standard library.** Addresses and unchecked memory access are exactly the features that let memory-corruption bugs in. Confining them to a few audited modules of the standard library, behind ordinary signatures, keeps the guarantee for every program and every package: memory safety rests on review only inside the system layer, and that layer is listed by `tsootr audit --system`.
 - **A permission in the project file, not an argument of the compiler.** An argument would let the same source compile for one person and fail for another, and it would cover every dependency at once. In `tsootr.toml` the permission is reviewed like code, and editors and tools see it too. Calling C works the same way ([calling C](interop.md)). C# also asks for both a setting of the project (`AllowUnsafeBlocks`) and a mark in the source.
-- **Marks on blocks.** A mark on a whole function says two things at once: that it is dangerous inside, and that it is dangerous to call. In the runtime, about two thirds of the code are in marked functions, while less than a tenth of the lines do something dangerous. As a trial, its timers and locks were rewritten on paper with marks on blocks, and tasks named by checked numbers instead of addresses: system code was about 14 % of the lines. Rust separated the two meanings after its first version (RFC 2585).
+- **Marks on blocks.** A mark on a whole function says two things at once: that it is dangerous inside, and that it is dangerous to call. In the runtime, about two thirds of the code were in marked functions, while less than a tenth of the lines did something dangerous. With marks on blocks, half of the runtime is system code, and a fifth of the whole standard library. It can be less: a trial on paper, where timers and locks name tasks by checked numbers instead of addresses, had about 14 %. Rust separated the two meanings after its first version (RFC 2585).
 - **No mode without checks.** A kernel needs addresses in a few places, not everywhere. The kernel Asterinas, in Rust, keeps the code that can break memory safety in 14 % of its lines, and its authors measured a speed on par with Linux. In three other kernels in Rust, that part was 44 to 66 %.
 - **Libraries loaded at run time.** Linking against a driver at build time would require each vendor's toolkit to build a program and would stop it from starting where the driver is missing. Loading at run time, with optional symbols, gives one binary that works on every machine and uses what it finds.
 - **Built-ins for the few things only instructions can do.** Switching stacks, atomics, system calls and reading the processor's features are single instructions. Making them compiler built-ins removes the need for assembly source, and keeps them visible as named operations.
