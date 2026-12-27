@@ -135,6 +135,7 @@ All of it lives in the compiler-provided module `sys`, which only system code ca
 | `fn offset(self, n: Int) -> Ptr<T>` | the address `n` elements further. The only arithmetic on addresses |
 | `fn cast<U>(self) -> Ptr<U>` | the same address seen as another type |
 | `sys.with_ptr(mut x: T, f: fn(PtrMut<T>) -> R) -> R` | the address of a local value, valid only during `f`, like a borrow ([06](https://github.com/tsootr/book/blob/main/06-memory.md#parameter-conventions)) |
+| `sys.lend_at(at: PtrMut<T>, f: fn(mut T) -> R) -> R` | the other way round: lends the value at an address to `f`, where it is ([memory access](#memory-access)) |
 | `sys.with_bytes_ptr(b: Bytes, f: fn(Ptr<Byte>, Int) -> R) -> R` | the address and length of a byte buffer, valid only during `f`; also for `mut BytesBuilder` with `PtrMut` |
 | `sys.view_bytes(p: Ptr<Byte>, len: Int, f: fn(Bytes) -> R) -> R` | memory owned by something else (a kernel ring, a mapped file) seen as `Bytes` during `f`, without copying |
 
@@ -204,6 +205,20 @@ A processor and a compiler may change the order of reads and writes, as long as 
 5. `atomic_load` can't have `.Release` or `.AcquireRelease`, and `atomic_store` can't have `.Acquire` or `.AcquireRelease` (`E1302`). When `atomic_compare_swap` finds another value, it only reads, and the writing part of its order has no effect.
 6. `sys.fence(order)` orders the reads and writes around it, volatile ones too, without an access of its own. It can't have `.Relaxed` (`E1302`). `sys.compiler_fence(order)` does the same only for the compiler. It is enough between a thread and an interrupt or a signal on the same processor.
 7. `Atomic<T>` of [std/sync](https://github.com/tsootr/std-docs/blob/main/sync.md) has no orders. It is always `.Sequential`.
+8. `sys.lend_at(at, f)` lends the value at the address `at` to `f`, and gives the result or the error of `f`. The value isn't moved or copied: `f` works on the memory itself, and can't keep or destroy the value, like that of every `mut` parameter. It stays there with its changes, also when `f` fails or panics. It is a `@system` function. Its caller promises that a valid `T` is at `at`, and that nothing else uses this memory until `f` ends.
+
+```tsootr fragment
+/// Adds a task to the queue that every part of the kernel uses.
+fn add(task: Int) -> () {
+    val at = sys.PtrMut<Queue>.at(queue_place());
+    // Safety: `start` put a queue there, and the lock is held until the end.
+    @system {
+        take_lock();
+        defer give_lock_back();
+        sys.lend_at(at, fn(mut queue) { queue.tasks.push(task); });
+    }
+}
+```
 
 ```tsootr fragment
 /// The registers of a network card.
@@ -464,7 +479,7 @@ fn fill(mut table: InterruptTable) -> () {
 System code is tested like any other code. In addition, `--sys-check` looks at each access to an address before it happens. A mistake then ends the test with the line of the access, instead of changing memory that belongs to something else.
 
 1. `tsootr test` has `--sys-check` on when the package has `code = true`, and `--no-sys-check` turns it off. In every other package it is off, and `--sys-check` turns it on. `tsootr run --sys-check` does the same for a program. `tsootr build` doesn't have it, so a finished program has no such checks.
-2. It checks all system code of the program, also that of dependencies and of the standard library: `read`, `write`, the volatile and atomic operations, and `copy_bytes`. Ordinary code can't make these mistakes.
+2. It checks all system code of the program, also that of dependencies and of the standard library: `read`, `write`, `lend_at`, the volatile and atomic operations, and `copy_bytes`. For `lend_at`, it looks at the whole value once, before `f` runs. Ordinary code can't make these mistakes.
 3. It finds an access to memory that is not, or no longer, in use: before or behind a block, after `free`, after the end of `with_ptr`, or at an address below 4096. It also finds a second `free`, a `free` with another size, and an atomic or volatile access at an address that isn't a multiple of the size.
 4. It knows the blocks of `sys.allocate`, `sys.with_ptr` and `sys.static_of`, and those of ordinary values such as lists. Memory from elsewhere, such as pages from a system call, a device or C, is allowed as a whole.
 5. A package that divides such memory itself says so with `sys.mark_free(p, size)` and `sys.mark_used(p, size)`. An access to memory that is marked as free is a mistake. Only whole groups of 8 bytes are marked, at addresses that are multiples of 8. Without `--sys-check`, both do nothing.
