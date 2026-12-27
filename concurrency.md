@@ -27,8 +27,8 @@ The rules for tasks, scopes, captures, `Send`, cancellation, channels and parall
 ## `Send`
 
 1. A value that crosses into another task (captured by a task, passed to a function started with `spawn`, sent through a channel, or returned through `join()`) has a type that is `Send`. Otherwise it is an error that names the type and, for a struct, the field responsible (`E0902`).
-2. Every type is `Send` except `Rc<T>`, `Weak<T>`, `Cell<T>`, and the types that contain one of them.
-3. `Send` is determined by the compiler from the fields; it can't be implemented by hand (`E0609`). Only [system code](system-layer.md#addresses-and-tasks) can, for a type that contains addresses (*planned*).
+2. Every type is `Send` except `Rc<T>`, `Weak<T>`, `Cell<T>`, the [addresses](system-layer.md#addresses-and-tasks) of system code, and the types that contain one of them.
+3. `Send` is determined by the compiler from the fields; it can't be implemented by hand (`E0609`). Only [system code](system-layer.md#addresses-and-tasks) can, for a type that contains addresses.
 4. A type parameter is `Send` only with the bound `T: Send`.
 5. A function type is `Send`. A closure that captured a value whose type isn't can therefore not be kept as a function value (`E0902`): it can't be stored in a field or a collection, returned, sent, or given to an `own` parameter or to a parameter whose type is a type parameter. It can be called, held by a local variable, and given to a default or `mut` parameter of a function type.
 6. A default or `mut` parameter of a function type may have been given such a closure, so it can't be used in a task (`E0902`). With `own`, it can.

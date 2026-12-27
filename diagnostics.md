@@ -576,7 +576,7 @@ Rule: [types](types.md#dynamic-dispatch).
 
 ### E0609
 
-`@derive(Plain)` on a type with a field that isn't plain, such as a `Str` or a `List`; or on a type whose values keep an implementation of a capability ([capabilities](capabilities.md#implementations-that-need-capabilities)); or `Plain` implemented by hand. A plain value is copied bit by bit, so it can't own memory. Also `Send` implemented by hand: the compiler finds out from the fields which types are `Send`.
+`@derive(Plain)` on a type with a field that isn't plain, such as a `Str` or a `List`; or on a type whose values keep an implementation of a capability ([capabilities](capabilities.md#implementations-that-need-capabilities)); or `Plain` implemented by hand. A plain value is copied bit by bit, so it can't own memory. Also `Send` implemented by hand: the compiler finds out from the fields which types are `Send`. Only [system code](system-layer.md#addresses-and-tasks) can write `@system impl Send`, for every type with that name, and when everything but its addresses is `Send`.
 
 ```text
 error[E0609]: `@derive(Plain)` requires every field to be plain; `name: Str` is not
@@ -1040,7 +1040,7 @@ See [system layer](system-layer.md#marks).
 
 ### E1905
 
-A `@system` block or function without a text that begins with `Safety:`. Before a block, a comment says why the block is right. In the documentation of a function, it says what the caller has to make sure of.
+A `@system` block, function or `impl` without a text that begins with `Safety:`. Before a block or an `impl`, a comment says why it is right. In the documentation of a function, it says what the caller has to make sure of.
 
 ```text
 error[E1905]: this `@system` block has no `Safety:` comment

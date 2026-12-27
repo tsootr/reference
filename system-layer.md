@@ -31,7 +31,7 @@ Two rules keep the system layer from leaking into ordinary code:
 
 ## System code in packages
 
-A package can contain system code when it asks for it, for programs such as drivers and kernels. Still *planned* are the rules about [addresses and tasks](#addresses-and-tasks), the [tools](#tools), and some of the functions of `sys` below.
+A package can contain system code when it asks for it, for programs such as drivers and kernels. Still *planned* are the [tools](#tools) and some of the functions of `sys` below.
 
 Such a package will be able to do what C can: read and write any address, calculate addresses, take and return memory by hand, see bytes as another type, choose exact layouts, and use the instructions of the processor. The dangerous lines are marked, and everything around them stays ordinary Tsootr.
 
@@ -75,14 +75,12 @@ fn give_back(page: sys.PtrMut<Page>) -> () {
 
 ### Addresses and tasks
 
-*Planned.* Today an address can cross into another task, and `Send` can't be implemented by hand.
-
 An address doesn't say who may use the memory behind it. So a value that contains one stays in its task, until somebody who has checked the type says otherwise.
 
 1. `sys.Ptr<T>` and `sys.PtrMut<T>` aren't [`Send`](concurrency.md#send), and neither is a type that contains one. Such a value can't cross into another task (`E0902`).
 2. `@system impl Send for Type {}` says that a type is `Send` although it contains addresses. It is allowed in a package with system code, in the module that declares the type. Without `@system`, it stays an error (`E0609`).
-3. Whoever writes it promises two things: a value can be used and destroyed by another task than the one that made it, and several tasks can read it at the same time. A comment that begins with `Safety:` stands before it and says why both are true.
-4. The promise is only about the addresses. Every other field still has to be `Send`, and so does the type that an address points to. For a type parameter this needs a bound, as in `@system impl<T: Send> Send for Shared<T> {}`. A missing one is an error (`E0609`).
+3. Whoever writes it promises two things: a value can be used and destroyed by another task than the one that made it, and several tasks can read it at the same time. A comment that begins with `Safety:` stands before it and says why both are true. A missing one is an error (`E1905`).
+4. The promise is only about the addresses. Every other field still has to be `Send`, and so does the type that an address points to. For a type parameter this needs a bound, as in `@system impl<T: Send> Send for Shared<T> {}`. A missing one is an error (`E0609`). The `impl` is for every type with that name, so it has no other bound than `Send` and those of the type itself.
 5. An address that was turned into a number with `addr()` is a number, and numbers are `Send`. A type that keeps an address keeps it as a `Ptr` or `PtrMut`, so that these rules see it.
 
 ```tsootr fragment
