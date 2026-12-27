@@ -116,11 +116,12 @@ type_args    = '<' sep(type | int_lit | ident | ident '=' type, ',') '>' ;   (* 
 ## Statements
 
 ```ebnf
-block        = '{' stmt* expr? '}' ;                  (* trailing expr = the tail value; planned: '@system' before it, see the system layer *)
+block        = '{' stmt* expr? '}' ;                  (* trailing expr = the tail value *)
 stmt         = (decl_stmt | assign | expr | defer_kw expr) ';'
              | block_like | defer_kw block | guard_stmt | item ;
 block_like   = if_expr | match_expr | loop_expr | for_stmt | while_stmt
-             | scope_expr | using_expr | select_expr | 'spawn' block | measure | block ;   (* no ';' needed as a statement *)
+             | scope_expr | using_expr | select_expr | 'spawn' block | measure
+             | system_block | block ;                    (* no ';' needed as a statement *)
 decl_stmt    = ('val' | 'mut') pattern (':' type)? ('=' expr)? ;
 assign       = (place | '_') assign_op expr ;           (* `_ = f();` discards a value; `_` takes only '=' *)
 assign_op    = '=' | '+=' | '-=' | '*=' | '/=' | '%=' | '+%=' | '-%=' | '*%='
@@ -154,7 +155,7 @@ primary      = literal | ident | 'self' | 'Self' | path
              | struct_lit | list_lit | map_lit | tuple | closure
              | if_expr | match_expr | loop_expr | for_stmt | while_stmt
              | scope_expr | timeout_expr | race_expr | select_expr | using_expr | quote_expr
-             | measure | block ;
+             | measure | system_block | block ;
 
 struct_lit   = path '{' sep(ident | name ':' expr | '..' expr, ',')? '}' ;
 list_lit     = '[' sep(expr, ',')? ']'
@@ -181,6 +182,7 @@ measure      = 'measure' block ;                      (* contextual: inside a `b
 select_expr  = 'select' '{' sep(select_arm, ',') '}' ;
 select_arm   = (pattern '=' expr | 'after' '(' expr ')' | 'default') '=>' (expr | block) ;
 using_expr   = 'using' sep(ident '=' expr, ',') block ;
+system_block = '@' 'system' block ;                  (* a block in which system code is allowed; see the system layer *)
 quote_expr   = 'quote' '{' quote_part* '}' ;
 quote_part   = '{' expr '}'                           (* an insertion: no space after the '{' *)
              | '(' quote_part* ')' | '[' quote_part* ']' | '{' quote_part* '}'

@@ -95,7 +95,7 @@ The rules for `comptime`, reflection, derives, attributes and template literals.
 | `@secret` | type | [std/crypto](https://github.com/tsootr/std-docs/blob/main/crypto.md#constant-time-operations) (*planned*) |
 | `@skip`, `@only`, `@slow`, `@integration`, `@timeout`, `@flaky`, `@cases`, `@deterministic` | test | [tests](testing.md#attributes-of-tests) |
 | `@extern(c, "name")`, `@blocking` | function without a body | [calling C](interop.md) |
-| `@system`, `@extern_callback(c)` | item of the standard library | [system layer](system-layer.md). On blocks, and in packages that ask for it: [*planned*](system-layer.md#system-code-in-packages) |
+| `@system`, `@extern_callback(c)` | item of the standard library | [system layer](system-layer.md). In a package that asks for it, `@system` marks [functions and blocks](system-layer.md#marks) |
 | `@builtin` | struct, enum, trait, function or method of the standard library | the compiler implements the type or the function; a `@builtin` function has no body ([built-in types](builtin-types.md#types-the-compiler-implements)) |
 
 ### Attributes read by derives

@@ -1029,7 +1029,25 @@ See [system layer](system-layer.md#permission).
 
 ### E1902
 
-A type of the system layer (`sys.Ptr<T>`, `sys.Library`, …) in the signature of a public item. See [system layer](system-layer.md).
+A type of the system layer (`sys.Ptr<T>`, `sys.Library`, …) in the signature of a public function that isn't `@system`.
+
+```text
+error[E1902]: the signature of the public function `page` has an address
+  help: hide the address in a type with private fields, or mark the function with `@system`
+```
+
+See [system layer](system-layer.md#marks).
+
+### E1905
+
+A `@system` block or function without a text that begins with `Safety:`. Before a block, a comment says why the block is right. In the documentation of a function, it says what the caller has to make sure of.
+
+```text
+error[E1905]: this `@system` block has no `Safety:` comment
+  help: write `// Safety: …` before it, and say why nothing can go wrong here
+```
+
+See [system layer](system-layer.md#marks).
 
 ## Calling C
 

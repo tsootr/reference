@@ -10,19 +10,17 @@ A small part of the standard library and the runtime has to do something else. I
 - `std/gpu` loads the GPU driver of the machine (CUDA, HIP, Metal, Vulkan, the Ascend runtime) and calls its functions ([std/gpu](https://github.com/tsootr/std-docs/blob/main/gpu.md#implementations));
 - `std/tls` reads the operating system's root certificates, and `@multiversion` asks the processor which instructions it has.
 
-Ordinary Tsootr deliberately can't express any of this: it has no addresses, no system calls and no way to call a function of a shared library. The **system layer** is a restricted part of the language that can. It is available only inside the standard library and the runtime, and it is written in Tsootr syntax and compiled by the Tsootr compiler. **No C or assembly source is involved anywhere.** Everything on this page is invisible to application code and to published packages. Packages that ask for it will be able to use it as well ([planned](#system-code-in-packages)). The [permission](#permission) for that exists already.
+Ordinary Tsootr deliberately can't express any of this: it has no addresses, no system calls and no way to call a function of a shared library. The **system layer** is a restricted part of the language that can. It is available only inside the standard library, the runtime and [packages that ask for it](#system-code-in-packages), and it is written in Tsootr syntax and compiled by the Tsootr compiler. **No C or assembly source is involved anywhere.** Application code sees nothing of it. A package that asks for it [can use it as well](#system-code-in-packages).
 
 ## Where system code is allowed
 
-A function, `impl` block or type marked `@system` may use the features of this chapter. The compiler accepts `@system` only in the modules of `std/` and of the runtime, and refuses it everywhere else:
+In the standard library and the runtime, a function, `impl` block or type marked `@system` may use the features of this chapter. Packages with a permission have [stricter marks](#marks), which will replace these ones too (*planned*). Everywhere else, the compiler refuses `@system`:
 
 ```
 error[E1901]: only a package with `[system] code = true` can contain system code
 ```
 
-In a package that has this permission, it says for now that system code in packages isn't built yet (`E0003`).
-
-`std/sys` is refused in the same way, and only the standard library can import `std/runtime`. A function that uses a built-in function of `std/sys` must be `@system` (`E1901`).
+`std/sys` is refused in the same way, and only the standard library can import `std/runtime`. A function of the standard library that uses a built-in function of `std/sys` must be `@system` (`E1901`).
 
 Two rules keep the system layer from leaking into ordinary code:
 
@@ -33,9 +31,9 @@ Two rules keep the system layer from leaking into ordinary code:
 
 ## System code in packages
 
-*Planned.* Today the compiler accepts system code only in the standard library. This part says how other packages will use it, for programs such as drivers and kernels. The marks will replace those of the standard library too.
+A package can contain system code when it asks for it, for programs such as drivers and kernels. Still *planned* are the rules about [addresses and tasks](#addresses-and-tasks), the [tools](#tools), and some of the functions of `sys` below.
 
-Such a package can do what C can: read and write any address, calculate addresses, take and return memory by hand, see bytes as another type, choose exact layouts, and use the instructions of the processor. The dangerous lines are marked, and everything around them stays ordinary Tsootr.
+Such a package will be able to do what C can: read and write any address, calculate addresses, take and return memory by hand, see bytes as another type, choose exact layouts, and use the instructions of the processor. The dangerous lines are marked, and everything around them stays ordinary Tsootr.
 
 ### Permission
 
@@ -53,11 +51,11 @@ Such a package can do what C can: read and write any address, calculate addresse
 
 ### Marks
 
-1. `@system { … }` is a block in which system code is allowed. It has a value, like every block. Closures written in it belong to it. Whoever writes the block has checked that nothing the program does can make it go wrong.
-2. `@system` on a function says that the *caller* has to make sure of something. Such a function can be called only in a `@system` block.
+1. `@system { … }` is a block in which system code is allowed. It has a value, like every block. Closures written in it belong to it, and functions declared in it don't. Whoever writes the block has checked that nothing the program does can make it go wrong.
+2. `@system` on a function says that the *caller* has to make sure of something. Such a function can be called, or used as a value, only in a `@system` block (`E1901`). A method of an `impl` can have the mark only if the trait declares it (`E0605`), and `main` can't have it.
 3. The body of a `@system` function is ordinary code. It uses `@system` blocks as well, so the dangerous lines stay visible.
 4. The built-in functions of `sys`, and the methods that read or write at an address, are `@system` functions.
-5. A comment that begins with `Safety:` stands before each block and in the documentation of each function. Before a block it says why the block is right. For a function it says what the caller has to make sure of. A missing one is an error.
+5. A comment that begins with `Safety:` stands before each block and in the documentation of each function. Before a block it says why the block is right. For a function it says what the caller has to make sure of. A missing one is an error (`E1905`).
 6. An address can appear in the signature of a `pub` function only if the function is `@system` (`E1902`).
 
 ```tsootr fragment
@@ -77,6 +75,8 @@ fn give_back(page: sys.PtrMut<Page>) -> () {
 
 ### Addresses and tasks
 
+*Planned.* Today an address can cross into another task, and `Send` can't be implemented by hand.
+
 An address doesn't say who may use the memory behind it. So a value that contains one stays in its task, until somebody who has checked the type says otherwise.
 
 1. `sys.Ptr<T>` and `sys.PtrMut<T>` aren't [`Send`](concurrency.md#send), and neither is a type that contains one. Such a value can't cross into another task (`E0902`).
@@ -94,6 +94,10 @@ pub struct Pages { first: sys.PtrMut<Byte>, count: Int }
 @system
 impl Send for Pages {}
 ```
+
+### Running it
+
+The interpreter has no addresses. `tsootr run` and `tsootr test` compile a program or a test that uses `std/sys`, as they do for one that [calls C](interop.md).
 
 ### What stays checked
 
@@ -115,6 +119,8 @@ Ordinary code relies on these rules, and the compiler can't check them for syste
 When a block relies on a field, such as a length that belongs to an address, that field is private: its module is then all that has to be reviewed.
 
 ### Tools
+
+*Planned*, except for the corrections.
 
 - `tsootr audit --system` lists every block and function with its `Safety:` text, for the package and its dependencies, and the share of system code in each.
 - `tsootr test` turns `--sys-check` on for a package with system code ([below](#testing-system-code)).
@@ -160,7 +166,7 @@ System code exchanges structs with the kernel and with drivers, so their layout 
 
 - `@repr(C)` lays out fields in declaration order with the alignment rules of the target's C calling convention ([05](https://github.com/tsootr/book/blob/main/05-structs-and-enums.md#memory-layout));
 - `@repr(C, overlay)` places every field at offset 0, for the few kernel and driver structs where several layouts share the same memory. Reading a field of an overlay struct is allowed only in system code;
-- `sys.size_of<T>()`, `sys.align_of<T>()` and `sys.offset_of<T>("field")` are compile-time constants.
+- `sys.size_of<T>()`, `sys.align_of<T>()` and `sys.offset_of<T>("field")` are compile-time constants. *Planned*: today the first two are computed when the program runs, and the third doesn't exist.
 
 ### Calling functions of the operating system and of drivers
 
