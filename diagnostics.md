@@ -111,7 +111,7 @@ Rule: [names and bindings](names-and-bindings.md#scopes).
 
 ### E0125
 
-`main` has a form that a program can't start with: it returns a value, it has type parameters, it is a `comptime fn`, or it takes something else than the arguments of the command line.
+`main` has a form that a program can't start with: it returns a value (`()` and `Never` have none), it has type parameters, it is a `comptime fn`, or it takes something else than the arguments of the command line.
 
 ```text
 error[E0125]: `main` can't return a value
@@ -1048,6 +1048,29 @@ error[E1905]: this `@system` block has no `Safety:` comment
 ```
 
 See [system layer](system-layer.md#marks).
+
+### E1906
+
+A program for a [target without an operating system](system-layer.md#what-the-target-has) uses something that the target doesn't have: tasks, functions that wait, a system call or a C function, or memory when no function supplies it. The error shows the calls that lead there. Also a call of `sys.start_value()` in a program for another target.
+
+```text
+error[E1906]: `none-x64` has no tasks
+  --> src/main.tsr:12:5
+  note: `main` calls `work`, which starts a task
+```
+
+See [system layer](system-layer.md#what-the-target-has).
+
+### E1907
+
+A function with `@supplies` that has another form than the runtime needs, or that allocates memory. A program for a target without an operating system that has no function for its panics, or two functions that supply the same.
+
+```text
+error[E1907]: the program has no function that reports a panic
+  help: write `@supplies(panic) fn show_panic(report: sys.PanicReport) -> Never`
+```
+
+See [system layer](system-layer.md#functions-that-the-program-supplies).
 
 ## Calling C
 

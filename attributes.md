@@ -96,7 +96,7 @@ The rules for `comptime`, reflection, derives, attributes and template literals.
 | `@skip`, `@only`, `@slow`, `@integration`, `@timeout`, `@flaky`, `@cases`, `@deterministic` | test | [tests](testing.md#attributes-of-tests) |
 | `@extern(c, "name")`, `@blocking` | function without a body | [calling C](interop.md) |
 | `@system` | function, block or `impl` | system code, in the standard library and in packages that ask for it ([marks](system-layer.md#marks)) |
-| `@supplies(pages)`, `@supplies(panic)` | function | what a [program without an operating system](system-layer.md#functions-that-the-program-supplies) does itself (*planned*) |
+| `@supplies(pages)`, `@supplies(panic)` | function | what a [program without an operating system](system-layer.md#functions-that-the-program-supplies) does itself |
 | `@extern_callback(c)` | item of the standard library | [system layer](system-layer.md) |
 | `@builtin` | struct, enum, trait, function or method of the standard library | the compiler implements the type or the function; a `@builtin` function has no body ([built-in types](builtin-types.md#types-the-compiler-implements)) |
 

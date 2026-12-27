@@ -63,5 +63,5 @@ The built-in types and their sizes are listed in [built-in types](builtin-types.
 
 ## The entry point
 
-1. A program's entry point is the function `main`. It returns `()`, and may have a `fails` clause: when it fails, the error is printed and the process exits with status 1. It takes nothing, or the arguments of the command line: `fn main(args: List<Str>)`. Any other form is an error (`E0125`), and so is a `comptime fn main`.
+1. A program's entry point is the function `main`. It returns `()`, or `Never` when it never ends by itself, and may have a `fails` clause: when it fails, the error is printed and the process exits with status 1. It takes nothing, or the arguments of the command line: `fn main(args: List<Str>)`. Any other form is an error (`E0125`), and so is a `comptime fn main`.
 2. `main` holds every standard capability ([capabilities](capabilities.md)).

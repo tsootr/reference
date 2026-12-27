@@ -167,7 +167,7 @@ System code exchanges structs with the kernel and with devices, so their layout 
 5. `sys.offset_of<T>("field")` gives the byte at which a field starts. It is a constant too. `T` is a struct with one of these attributes (`E0201`). The name is written in the call as a text without `{…}` (`E0410`), and the struct has a field with it (`E0204`).
 6. `read` and `write` of an address work at every byte, so they can be used for a field of a packed struct. Atomic operations need an address that is a multiple of the size.
 7. There are no fields of single bits. Their order depends on the compiler of C, so a number and `<<`, `&` and `|` say more clearly which bits are meant.
-8. `sys.static_of<T>(align: 4096)` gives memory whose address is a multiple of `align`, a power of two up to 4096 (`E1302`), for a table that the processor reads. Without `align`, it is that of `T`. When several calls for the same `T` ask for different ones, the largest counts (*planned*).
+8. `sys.static_of<T>(align: 4096)` gives memory whose address is a multiple of `align`, a power of two up to 4096 (`E1302`), for a table that the processor reads. Without `align`, it is that of `T`. When several calls for the same `T` ask for different ones, the largest counts.
 
 ```tsootr fragment
 /// A register of a device: one number, or its four bytes.
@@ -295,7 +295,7 @@ The compiler emits the process entry point itself and calls the runtime's start 
 | macOS | through `libSystem`, the operating system's own library, with `@extern(c)`: on macOS that library is the only stable interface to the kernel |
 | Windows | through `kernel32`, `ntdll`, `ws2_32` and `crypt32`, with `@extern(c)` |
 | `wasm32-wasi` | through the WASI functions the host provides, declared with `@extern(wasm, "module", "name")` |
-| `none-x64` (*planned*) | there is none: [the program does it itself](#programs-without-an-operating-system) |
+| `none-x64` | there is none: [the program does it itself](#programs-without-an-operating-system) |
 | `wasm32-web` (open) | through functions provided by a small JavaScript file that the compiler generates with the program; needed by the `webgpu` backend ([19](https://github.com/tsootr/book/blob/main/19-gpu-programming.md#targets)) |
 
 On macOS and Windows the standard library calls libraries written in C, but those libraries are part of the operating system: nothing written in C ships with the program.
@@ -316,7 +316,7 @@ GPU completion is wired into the I/O reactor ([runtime](runtime.md#scheduler)) w
 
 ## Programs without an operating system
 
-*Planned.* A kernel, a boot loader or the program of a small device runs where no operating system is. The target `none-x64` builds such a program: `tsootr build --target none-x64`. It is ordinary Tsootr, checked in the same way, but nothing answers a system call, gives memory or shows a panic. The program does that itself.
+A kernel, a boot loader or the program of a small device runs where no operating system is. The target `none-x64` builds such a program: `tsootr build --target none-x64`. It is ordinary Tsootr, checked in the same way, but nothing answers a system call, gives memory or shows a panic. The program does that itself.
 
 ```tsootr fragment
 import std/sys;
@@ -348,16 +348,16 @@ fn show_panic(report: sys.PanicReport) -> Never {
    |---|---|---|
    | `address` | the address at which the program runs, as a text: `"0x100000"`. A multiple of 4096. The whole program is below 2 GiB, or in the highest 2 GiB | `"0x100000"` |
    | `load_address` | where the loader puts it, when that is another address: a kernel often runs at the top of the address space and is loaded at the bottom | `address` |
-   | `stack` | the size of the first stack in bytes, a multiple of 4096 | `65536` |
+   | `stack` | the size of the first stack in bytes, a multiple of 4096 and at least 16384 | `65536` |
 
 3. The program starts with `main`, which takes nothing, returns `Never` and has no `fails` clause (`E0125`). `sys.start_value()` gives the number that the loader passed, as the first argument of a C function is passed. On other targets, calling it is an error (`E1906`).
 4. Before `main`, the program goes to its own stack. It expects from the loader: the processor is in 64-bit mode, the image is at its address, the memory that the file doesn't fill is 0, interrupts are off, and the instructions of SSE2 work.
-5. The program never uses memory below the stack pointer, so an interrupt can use the same stack. A stack that is used up is noticed as on other targets. A program with several stacks sets the limit with `sys.stack_limit()` when it changes them.
+5. The program never uses memory below the stack pointer, so an interrupt can use the same stack. A stack that is used up is noticed as on other targets. A program with several stacks sets the limit with `sys.stack_limit()` when it changes them. The runtime needs 8192 bytes below the limit.
 6. One processor runs the program. `sys.local_of` gives memory that exists once, like `sys.static_of`.
 
 ### What the target has
 
-1. Everything that is only computation works: numbers, texts, collections, closures, traits, contracts, `defer` and `isolate`.
+1. Everything that is only computation works: numbers, texts, collections, closures, traits, contracts, `defer` and `isolate`. Some of it needs [memory](#memory).
 2. These need a system, and using them is an error that names the place (`E1906`): tasks (`scope`, `spawn`, `select`, `parallel for`), what waits (channels, `Mutex`, `sleep`, `timeout`), `sys.syscall`, and C functions.
 3. `main` holds no capability, because no system provides one. A function that needs one is called inside a `using` with an implementation of the program, such as a `Stdio` that writes to the serial port. Without it, the call is an error (`E1001`).
 4. Only code that the program can reach counts. A package can contain functions for both kinds of targets, and `std` is the same for all.
@@ -366,7 +366,7 @@ fn show_panic(report: sys.PanicReport) -> Never {
 ### Memory
 
 1. The runtime asks a function of the program for memory: the one with `@supplies(pages)`. It takes a size in bytes, a multiple of 4096, and returns the address of so much memory, or `none`. The address is a multiple of 4096, the memory is used by nobody else, and the program doesn't take it back. The function is a `@system` function, because it promises this.
-2. A program without such a function can't allocate. Code that would allocate is an error (`E1906`), which shows the calls that lead there. What doesn't allocate can be used: numbers, structs, arrays, `Option`, iteration, closures that are only lent, and constant texts.
+2. A program without such a function can't allocate. Code that would allocate is an error (`E1906`), which shows the calls that lead there. What doesn't allocate can be used: numbers, structs, arrays, `Option`, iteration, closures that are only lent, and constant texts. A contract is checked as well, but its report shows no values, because their text needs memory. `isolate` and `using` allocate.
 3. The supplying function can't allocate itself, also not through other functions (`E1907`).
 4. The runtime divides the memory into blocks and uses them again. When the function returns `none`, the program ends as with any fatal error ([below](#the-end-of-a-program)): running out of memory is no panic.
 
@@ -377,6 +377,7 @@ fn show_panic(report: sys.PanicReport) -> Never {
 3. `report.lines(f)` calls `f` with each line of the text that other programs write to standard error: the message, then the calls. `report.is_fatal()` says whether the program ended at once.
 4. A report never allocates, and neither can the function that shows it (`E1907`). The numbers in the message of a panic of the language, such as `index 5 is out of bounds for length 3`, are written into memory that is kept for them. A line longer than 256 bytes is cut.
 5. After a fatal error, the function runs on a small stack of its own, 16 KB, because the first one may be used up. When it panics itself, the processor stops: interrupts are turned off, and it halts for ever.
+6. At most eight panics can wait for each other, each caught by an `isolate` in a `drop` that runs because of the one before. One more is a fatal error.
 
 ### Functions that the program supplies
 
