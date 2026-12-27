@@ -375,7 +375,7 @@ fn show_panic(report: sys.PanicReport) -> Never {
 1. The program has one function with `@supplies(panic)`. It takes a `sys.PanicReport` and returns `Never`. A missing one is an error (`E1907`).
 2. The runtime calls it when a panic reaches the end of `main`, after every `defer` and `drop` has run. It also calls it at once for a fatal error: a second panic, a stack that is used up, or no memory.
 3. `report.lines(f)` calls `f` with each line of the text that other programs write to standard error: the message, then the calls. `report.is_fatal()` says whether the program ended at once.
-4. A report never allocates, and neither can the function that shows it (`E1907`). The numbers in the message of a panic of the language, such as `index 5 is out of bounds for length 3`, are written into memory that is kept for them. A line longer than 256 bytes is cut.
+4. A report never allocates, and neither can the function that shows it (`E1907`). The numbers in the message of a panic of the language, such as `index 5 is out of bounds for length 3`, are written into memory that is kept for them, and so are the messages of `assert`, `todo` and `unreachable`, up to 1024 bytes each. A line longer than 256 bytes is cut.
 5. After a fatal error, the function runs on a small stack of its own, 16 KB, because the first one may be used up. When it panics itself, the processor stops: interrupts are turned off, and it halts for ever.
 6. At most eight panics can wait for each other, each caught by an `isolate` in a `drop` that runs because of the one before. One more is a fatal error.
 
