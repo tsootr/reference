@@ -402,13 +402,13 @@ Rule: [memory](memory.md#initialisation). Example: [06](https://github.com/tsoot
 
 ### E0305
 
-A closure that escapes changes a variable of the enclosing function, or a task changes its own copy of a variable.
+A closure that escapes, or one in a chain of iterators, changes a variable of the enclosing function, or a task changes its own copy of a variable.
 
 ```text
 error[E0305]: this closure outlives the call, so it can't change `total`
 ```
 
-Return the value from the closure, or share it with `Rc<Cell<T>>`. A task returns the value to its `join()`. Rules: [functions](functions.md#captures), [concurrency](concurrency.md#captures). Example: [04](https://github.com/tsootr/book/blob/main/04-functions.md#capture).
+Return the value from the closure, or share it with `Rc<Cell<T>>`. In a chain of iterators, write a `for` loop or use `fold`. A task returns the value to its `join()`. Rules: [functions](functions.md#captures), [chains](functions.md#closures-in-a-chain), [concurrency](concurrency.md#captures). Example: [04](https://github.com/tsootr/book/blob/main/04-functions.md#capture).
 
 ### E0310
 
@@ -525,13 +525,15 @@ Implement the trait (`impl Ord for Money { … }`), or derive it when a derive e
 
 ### E0605
 
-An `impl Trait for Type` block doesn't match the trait: it leaves out a method that has no default body, an associated type that has no default or a constant that has no value, it defines a method, an associated type or a constant that the trait doesn't declare, a constant has another type than the trait declares, or one of its methods has another signature than the trait declares: a different receiver, parameter, convention (`own`, `mut`), return type, `fails` clause or number of type parameters, a bound that the trait's method doesn't have, a default for a parameter or a type parameter, or a capability in its `with` clause that the trait's method doesn't declare. A call uses the default values that the trait declares. Such a capability belongs on the block: `impl Drop for TempFile with Stdio`.
+An `impl Trait for Type` block doesn't match the trait: it leaves out a method that has no default body, an associated type that has no default or a constant that has no value, it defines a method, an associated type or a constant that the trait doesn't declare, a constant has another type than the trait declares, or one of its methods has another signature than the trait declares: a different receiver, parameter, convention (`own`, `mut`), return type, `fails` clause or number of type parameters, a bound that the trait's method doesn't have, a default for a parameter or a type parameter, or a capability in its `with` clause that the trait's method doesn't declare. Or an `impl` of `Iterator` defines a method other than `next`. A call uses the default values that the trait declares. Such a capability belongs on the block: `impl Drop for TempFile with Stdio`.
 
 ```text
 error[E0605]: `impl Show for Money` doesn't define `show`
   help: add `fn show(self) -> Str { … }`
 error[E0605]: `next` of `impl Iterator for Countdown` doesn't match the trait: `fn next(mut self) -> Option<Self.Item>`
   note: it returns `Option<Str>`, and the trait's method returns `Option<Int>`
+error[E0605]: `impl Iterator for Countdown` can't replace `count`
+  note: an `impl` of `Iterator` defines only `Item` and `next`
 error[E0605]: the parameter `times` can't have a default value in the `impl` of a trait
   help: a call uses the default value that the trait declares: write it there
 ```

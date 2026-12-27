@@ -54,7 +54,7 @@ Generic length parameters, `<comptime N: Int>`, follow the same rules and are in
 
 ### Captures
 
-1. A closure is *non-escaping* when it is passed directly as an argument to a parameter that the callee doesn't store, return or send to a task. Every other closure is *escaping*.
+1. A closure is *non-escaping* when it is passed directly as an argument to a parameter that the callee doesn't store, return or send to a task. Every other closure is *escaping*, except in [a chain of iterators](#closures-in-a-chain).
 2. A non-escaping closure borrows the variables it uses: read-only, or exclusively when it assigns to them or passes them as `mut`. Assigning to a variable of the enclosing function requires that variable to be `mut`. The borrows last for the duration of the call.
 3. An escaping closure copies the values it uses whose types are [copied implicitly](memory.md#plain-types-and-copies) and moves the other values on their last use; any other use needs an explicit `.copy()`. It can't change variables of the enclosing function (`E0305`).
 4. A capture list `fn[name = expr, other](…)` replaces the inferred captures: each entry captures `expr` (or the variable of that name) by value.
@@ -62,10 +62,12 @@ Generic length parameters, `<comptime N: Int>`, follow the same rules and are in
 
 ### Closures in a chain
 
-*Planned.* Today every closure given to `filter`, `map` and the other [adapters](https://github.com/tsootr/std-docs/blob/main/iter.md#adapters-lazy-return-a-new-iterator) is escaping, because the adapter keeps it. In a chain that is used up where it is written, nothing keeps it longer than the expression:
+A closure given to `filter`, `map` or another [adapter](https://github.com/tsootr/std-docs/blob/main/iter.md#adapters-lazy-return-a-new-iterator) is kept by the adapter. In a chain that is used up where it is written, nothing keeps it longer than the expression, so it can borrow:
 
-```tsootr fragment
+```tsootr
 fn rising(xs: List<Int>) -> Int => (1..xs.len()).filter(fn(i) => xs[i] > xs[i - 1]).count();
+println(rising([1, 3, 2, 5]));
+// Output: 2
 ```
 
 1. A *chain* is an iterator with adapters of `Iterator` called directly on it, one after another. It is *used up in place* when a method of `Iterator` that returns no iterator, such as `count` or `collect`, is called directly on it, or when it stands after the `in` of a `for` loop.
@@ -73,8 +75,8 @@ fn rising(xs: List<Int>) -> Int => (1..xs.len()).filter(fn(i) => xs[i] > xs[i - 
 3. Such a closure can't change variables of the enclosing function (`E0305`), because an adapter runs its closure later than it is written.
 4. A chain written as the argument of `zip` or `chain` is a part of the chain around it.
 5. A chain that is stored in a variable, returned or given to another function isn't used up in place. Its closures are escaping.
-6. The closures of a chain may use values that aren't `Send`, because no function value is kept. After `par()`, they are used by several tasks, so what they use must be `Send` (`E0902`).
-7. An implementation of `Iterator` gives only `Item` and `next`. It can't replace the adapters and the other methods of the trait, so each call is known to follow these rules.
+6. The closures of a chain may use values that aren't `Send`, because no function value is kept. After `par()`, they are used by several tasks, so what they use must be `Send` (`E0902`; *planned*, with `par()`).
+7. An implementation of `Iterator` gives only `Item` and `next`. It can't replace the adapters and the other methods of the trait (`E0605`), so each call is known to follow these rules.
 
 ## Function types
 
