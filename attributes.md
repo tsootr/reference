@@ -82,7 +82,7 @@ The rules for `comptime`, reflection, derives, attributes and template literals.
 | Attribute | Applies to | Rules |
 |---|---|---|
 | `@derive(A, B)` | struct, enum, trait | [derives](#derives) |
-| `@repr(Int)`; `@repr(C)`, `@repr(packed)`, `@repr(C, overlay)` | enum; struct | [enums](types.md#enums), [layout](types.md#layout), [system layer](system-layer.md#memory-layout). Those for structs are *planned* |
+| `@repr(Int)`; `@repr(C)`, `@repr(packed)`, `@repr(C, overlay)` | enum; struct | [enums](types.md#enums), [layout](types.md#layout), [system layer](system-layer.md#memory-layout). |
 | `@inline`, `@inline(never)`, `@cold` | function | hints; they don't change behaviour |
 | `@tailrec` | function | [functions](functions.md#declarations) |
 | `@must_use` | function | ignoring the result is an error (`E0222`) |

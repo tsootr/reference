@@ -51,7 +51,7 @@ The code doesn't follow the [grammar](grammar.md): a token is missing or out of 
 The reference describes this part of the language, and the compiler can't do it yet. It says so, because ignoring it would give a program that does something else.
 
 ```text
-error[E0003]: `@repr(C)` isn't built yet
+error[E0003]: `@kernel` isn't built yet
 ```
 
 ## Names and bindings
@@ -231,7 +231,7 @@ Rule: [expressions](expressions.md#patterns).
 
 ### E0210
 
-A struct literal leaves out a field that has no default, or gives a field twice. Or a struct or variant pattern without `..` leaves out a field, or has a different number of positional fields than the variant.
+A struct literal leaves out a field that has no default, or gives a field twice. Or a struct or variant pattern without `..` leaves out a field, or has a different number of positional fields than the variant. Or a value of a struct whose fields [share their place](system-layer.md#memory-layout) isn't written with exactly one field.
 
 ```text
 error[E0210]: missing field `email` in the literal of `User`
@@ -277,7 +277,7 @@ Use a `for` loop instead of the closure. Rule: [expressions](expressions.md#brea
 
 ### E0216
 
-A type alias refers to itself, directly or through other aliases, so it names no type. Or a struct or an enum contains itself, directly or through other types, so its size has no end. Or an associated type is written with itself.
+A type alias refers to itself, directly or through other aliases, so it names no type. Or a struct or an enum contains itself, directly or through other types, so its size has no end. Or the size of a struct is needed to find it, as the length of an array in it. Or an associated type is written with itself.
 
 ```text
 error[E0216]: type alias `Tree` refers to itself
@@ -434,7 +434,7 @@ Rule: [memory](memory.md#exclusivity). Example: [06](https://github.com/tsootr/b
 
 ### E0410
 
-The argument of a `comptime` parameter isn't known during compilation.
+The argument of a `comptime` parameter isn't known during compilation. Or the name of the field in `sys.offset_of` isn't written as a text. Or the length of an array is negative.
 
 ```text
 error[E0410]: `n` is not known at compile time
@@ -852,7 +852,7 @@ Rule: [modules](modules.md#imports).
 
 ### E1301
 
-An attribute that nothing reads, an attribute written twice on one declaration, a missing required attribute, or an attribute value of the wrong type. A name in `msg` or `source` that isn't a field of the struct or variant. In a derive, a call of `attr` or `has_attr` with a name that the `attrs` clause doesn't declare. Such a call outside the body of a derive is an error too.
+An attribute that nothing reads, an attribute written twice on one declaration, a missing required attribute, or an attribute value of the wrong type. A name in `msg` or `source` that isn't a field of the struct or variant. In a derive, a call of `attr` or `has_attr` with a name that the `attrs` clause doesn't declare. Such a call outside the body of a derive is an error too. Also a struct with [`@repr(C)` or `@repr(packed)`](types.md#layout) that has a field whose layout isn't fixed.
 
 ```text
 error[E1301]: unknown attribute `staus` on variant `NotFound`
@@ -862,7 +862,7 @@ Rule: [attributes](attributes.md#attributes). Example: [15](https://github.com/t
 
 ### E1302
 
-Code that runs during compilation panicked or failed. A failed `comptime assert` is reported at the call that gave the wrong value.
+Code that runs during compilation panicked or failed. A failed `comptime assert` is reported at the call that gave the wrong value. Or a constant needs the size of a type whose layout the compiler chooses.
 
 ```text
 error[E1302]: SIZE must be positive
@@ -1016,7 +1016,7 @@ A `re"…"` literal that isn't a valid pattern, uses an unknown group name, or u
 
 ### E1901
 
-`@system` or an import of `std/sys` in a package without `[system] code = true`, or in a single file. A dependency that contains system code and isn't named in `allow`. `@builtin`, or an import of `std/runtime`, outside the standard library. Inside the standard library, `@builtin` on a name the compiler doesn't know, or on a method of a type that isn't built in. Also a `@system` function that is used outside a `@system` block.
+`@system` or an import of `std/sys` in a package without `[system] code = true`, or in a single file. A dependency that contains system code and isn't named in `allow`. `@builtin`, or an import of `std/runtime`, outside the standard library. Inside the standard library, `@builtin` on a name the compiler doesn't know, or on a method of a type that isn't built in. Also a `@system` function that is used outside a `@system` block, and the same for reading a field that [shares its place](system-layer.md#memory-layout) with others.
 
 ```text
 error[E1901]: only a package with `[system] code = true` can contain system code

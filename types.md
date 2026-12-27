@@ -33,7 +33,7 @@ The rules for structs, enums, methods, layout, traits and generics. The book exp
 ## Layout
 
 1. The compiler chooses the order of fields and the padding of a struct, and the representation of an enum. A program can't observe addresses.
-2. `@repr(C)` and `@repr(packed)` fix the layout of a struct, for bytes that something else reads or writes: a file format, a device, the operating system (*planned*, like the rest of this section). The types with a *fixed layout* are the integer and float types, `Bool`, `Char`, `sys.Ptr` and `sys.PtrMut`, arrays of such types, and the structs with one of these attributes. They have the same layout on every target.
+2. `@repr(C)` and `@repr(packed)` fix the layout of a struct, for bytes that something else reads or writes: a file format, a device, the operating system. The types with a *fixed layout* are the integer and float types, `Bool`, `Char`, `sys.Ptr` and `sys.PtrMut`, arrays of such types, and the structs with one of these attributes. They have the same layout on every target.
 3. `@repr(C)` lays out the fields in declaration order, as a C compiler does. Each field starts at the next multiple of its alignment, and the size of the struct is rounded up to a multiple of its own alignment:
 
    | Type | Size | Alignment |
@@ -44,7 +44,7 @@ The rules for structs, enums, methods, layout, traits and generics. The book exp
    | a struct with `@repr(packed)` | the sum of its fields | 1 |
 
 4. `@repr(packed)` lays out the fields in declaration order without padding. A field can start at any byte. Reading, changing and lending it work as for every other struct.
-5. Every field of such a struct has a type with a fixed layout, and the struct has no type parameters, except for numbers such as `comptime N: Int`. Anything else is an error (`E1301`). So is one of these attributes on an enum, because bytes from elsewhere may be no variant of it. Use an integer, and `from_int` of an enum with `@repr(Int)`.
+5. Every field of such a struct has a type with a fixed layout, and the struct has no type parameters, except for numbers such as `comptime N: Int`. Anything else is an error (`E1301`). So is one of these attributes on an enum, because bytes from elsewhere may be no variant of it. Use an integer, and `from_int` of an enum with `@repr(Int)`. The types with a fixed layout can't need their own size, as in `struct A { x: [Byte; sys.size_of<A>()] }` (`E0216`).
 6. The bytes of the padding have no defined value. A struct that leaves the program declares its padding as fields, such as `unused: [Byte; 3]`, and sets them to 0. Otherwise it may give away what was in memory before.
 7. Viewing bytes as values of a type (`Buffer.view<U>`) requires a type with a fixed layout for which all bytes are right. So it has no `Bool`, no `Char` and no address in it.
 
@@ -137,8 +137,8 @@ Consequently, adding an import never changes which method an existing call runs:
 ### Length parameters
 
 1. A parameter `comptime N: Int` in a type parameter list is a length. It has no other type than `Int` (`E0411`). It may be used as the length of `[T; N]` and of the vector types `Simd<T, N>` and `Mask<N>`.
-2. A length is inferred from the argument types, or written as a type argument: `Grid<Int, 2>`, `size<2>()`. A written length is an integer literal, a module-level `val` of type `Int`, or a length or `comptime` parameter of type `Int`.
-3. A length where the parameter is a type, and a type where it is a length are errors (`E0201`), and so is a negative length (`E0410`). `Grid<Int, 2>` and `Grid<Int, 3>` are different types.
+2. A length is inferred from the argument types, or written as a type argument: `Grid<Int, 2>`, `size<2>()`. A written length is an integer literal, a module-level `val` of type `Int`, or a length or `comptime` parameter of type `Int`. In system code, the length of an array can also be [`sys.size_of<T>()`](system-layer.md#memory-layout) and the like.
+3. A length where the parameter is a type, and a type where it is a length are errors (`E0201`), and so is a negative length (`E0410`). When only a copy of a function knows the length, the error is at the call that asks for this copy (`E1302`). `Grid<Int, 2>` and `Grid<Int, 3>` are different types.
 4. Lengths are equal when their values are. The value of a `comptime` expression in a length is computed where it is compared with another length: `val a: [Int; 4] = fill(comptime WIDTH + 1)`. One that uses a type parameter or a `comptime` parameter has no value while the function is checked, so it is equal only to itself (`E0201`).
 5. Types can't compute with a length: `[T; N * 2]` is not a type (`E0410`). A relation between lengths is checked with `comptime assert` in the body.
 6. Each length used produces a separate copy, like each type argument.

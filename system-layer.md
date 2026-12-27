@@ -158,13 +158,13 @@ A function that is both `@builtin` and `@system` has a body for compiled program
 
 ### Memory layout
 
-System code exchanges structs with the kernel and with devices, so their layout must be exact. [`@repr(C)` and `@repr(packed)`](types.md#layout) fix it. System code can do more (*planned*):
+System code exchanges structs with the kernel and with devices, so their layout must be exact. [`@repr(C)` and `@repr(packed)`](types.md#layout) fix it. System code can do more:
 
-1. `@repr(C, overlay)` places every field at the start, like a `union` in C, for memory that is seen in several ways. The size is that of the largest field, rounded up to a multiple of the largest alignment. The fields are those that `@repr(C)` allows. The attribute is allowed only in a package with system code (`E1901`).
-2. A value of such a struct is written with exactly one field (`E0210`): `Word { whole: 5 }`. The bytes that this field doesn't have are 0. Assigning to a field changes only its own bytes.
-3. Reading a field of it is allowed only in a `@system` block (`E1901`), also by a pattern, because the bytes may be no value of the field's type. For the same reason, `Plain` and `Copy` are the only traits that it can derive.
+1. `@repr(C, overlay)` places every field at the start, like a `union` in C, for memory that is seen in several ways. The size is that of the largest field, rounded up to a multiple of the largest alignment. The fields have names, and types that `@repr(C)` allows and that have no `drop` (`E1301`), because nothing says which field was written. For the same reason, the struct has no `invariant` (`E1301`). The attribute is allowed only in a package with system code (`E1901`).
+2. A value of such a struct is written with exactly one field (`E0210`): `Word { whole: 5 }`. The bytes that this field doesn't have are 0. Assigning to a field, or to a part of it, changes only its own bytes. The fields count as one place, so a call can't get two of them to change (`E0311`).
+3. Reading a field of it is allowed only in a `@system` block (`E1901`), also by a pattern, because the bytes may be no value of the field's type. `Plain` and `Copy` are the only traits that it can derive (`E1301`), because the others would read every field.
 4. `sys.size_of<T>()` and `sys.align_of<T>()` give the size and the alignment of a type, in bytes. For a type with a fixed layout they are constants: they can be a length, as in `[Byte; sys.size_of<Header>()]`, and stand in a `comptime assert`. The layout of every other type is known only when the program is compiled, so a constant that needs it is an error (`E1302`).
-5. `sys.offset_of<T>("field")` gives the byte at which a field starts. It is a constant too. `T` is a struct with one of these attributes (`E0201`). The name is a text that is known during compilation (`E0410`), and the struct has a field with it (`E0204`).
+5. `sys.offset_of<T>("field")` gives the byte at which a field starts. It is a constant too. `T` is a struct with one of these attributes (`E0201`). The name is written in the call as a text without `{…}` (`E0410`), and the struct has a field with it (`E0204`).
 6. `read` and `write` of an address work at every byte, so they can be used for a field of a packed struct. Atomic operations need an address that is a multiple of the size.
 7. There are no fields of single bits. Their order depends on the compiler of C, so a number and `<<`, `&` and `|` say more clearly which bits are meant.
 
