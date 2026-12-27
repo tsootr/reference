@@ -56,7 +56,8 @@ Every package has a `tsootr.toml` in its directory ([modules](modules.md#package
 | | `release.lto` | `true` or `false` |
 | | `comptime_steps` | the step budget of compile-time code ([attributes](attributes.md#comptime)), a positive integer. The default is 10000000 |
 | `[gpu]` | `targets` | the GPU and NPU code to include ([19](https://github.com/tsootr/book/blob/main/19-gpu-programming.md#targets)) |
-| `[system]` | `code`, `allow` | which packages may contain system code (*planned*, [system layer](system-layer.md#permission)) |
+| `[system]` | `code` | `true` lets the package contain system code (*planned*, [system layer](system-layer.md#permission)) |
+| | `allow` | a list of the dependencies that may contain it, also of those used through others, such as `["github.com/acme/virtio"]` |
 | `[interop]` | `c` | `true` lets the package declare C functions with `@extern` ([calling C](interop.md)) |
 | | `libs` | a list of the C libraries that these functions are in, such as `["libz.so.1"]`. Only with `c = true` |
 | `[lints]` | a lint's name | `"allow"`, `"warn"` or `"deny"` ([17](https://github.com/tsootr/book/blob/main/17-tooling-and-ai.md#lints)) |

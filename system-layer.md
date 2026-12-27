@@ -10,17 +10,19 @@ A small part of the standard library and the runtime has to do something else. I
 - `std/gpu` loads the GPU driver of the machine (CUDA, HIP, Metal, Vulkan, the Ascend runtime) and calls its functions ([std/gpu](https://github.com/tsootr/std-docs/blob/main/gpu.md#implementations));
 - `std/tls` reads the operating system's root certificates, and `@multiversion` asks the processor which instructions it has.
 
-Ordinary Tsootr deliberately can't express any of this: it has no addresses, no system calls and no way to call a function of a shared library. The **system layer** is a restricted part of the language that can. It is available only inside the standard library and the runtime, and it is written in Tsootr syntax and compiled by the Tsootr compiler. **No C or assembly source is involved anywhere.** Everything on this page is invisible to application code and to published packages. Packages that ask for it will be able to use it as well ([planned](#system-code-in-packages)).
+Ordinary Tsootr deliberately can't express any of this: it has no addresses, no system calls and no way to call a function of a shared library. The **system layer** is a restricted part of the language that can. It is available only inside the standard library and the runtime, and it is written in Tsootr syntax and compiled by the Tsootr compiler. **No C or assembly source is involved anywhere.** Everything on this page is invisible to application code and to published packages. Packages that ask for it will be able to use it as well ([planned](#system-code-in-packages)). The [permission](#permission) for that exists already.
 
 ## Where system code is allowed
 
 A function, `impl` block or type marked `@system` may use the features of this chapter. The compiler accepts `@system` only in the modules of `std/` and of the runtime, and refuses it everywhere else:
 
 ```
-error[E1901]: `@system` is only allowed in the standard library and the runtime
+error[E1901]: only a package with `[system] code = true` can contain system code
 ```
 
-Only the standard library can import `std/sys` and `std/runtime`, and a function that uses a built-in function of `std/sys` must be `@system` (`E1901`).
+In a package that has this permission, it says for now that system code in packages isn't built yet (`E0003`).
+
+`std/sys` is refused in the same way, and only the standard library can import `std/runtime`. A function that uses a built-in function of `std/sys` must be `@system` (`E1901`).
 
 Two rules keep the system layer from leaking into ordinary code:
 
@@ -45,7 +47,7 @@ Such a package can do what C can: read and write any address, calculate addresse
    allow = ["github.com/acme/virtio"]       # and these dependencies may, too
    ```
 
-2. The package that is built names in `allow` every package with system code that it depends on, also through other packages. One that isn't named is an error (`E1901`).
+2. The package that is built names in `allow` every package with system code that it depends on, also through other packages. One that isn't named is an error (`E1901`), and so is a name that none of them has (`E1204`). What a dependency needs only for its own tests doesn't count.
 3. There is no argument of `tsootr build` for this. The same code gives the same result for everyone who builds it.
 4. A single `.tsr` file has no `tsootr.toml`, so it can't contain system code.
 

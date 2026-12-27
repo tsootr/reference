@@ -1016,13 +1016,16 @@ A `re"…"` literal that isn't a valid pattern, uses an unknown group name, or u
 
 ### E1901
 
-`@system`, `@extern_callback` or `@builtin` outside the standard library and the runtime. Inside the standard library, `@builtin` on a name the compiler doesn't know, on a method of a type that isn't built in, or on a function that has a body and isn't `@system`. Also an import of `std/sys` or `std/runtime` outside the standard library, and a function of `std/sys` in code that isn't `@system`.
+`@system` or an import of `std/sys` in a package without `[system] code = true`, or in a single file. A dependency that contains system code and isn't named in `allow`. `@builtin`, or an import of `std/runtime`, outside the standard library. Inside the standard library, `@builtin` on a name the compiler doesn't know, on a method of a type that isn't built in, or on a function that has a body and isn't `@system`. Also a function of `std/sys` in code that isn't `@system`.
 
 ```text
-error[E1901]: `@system` is only allowed in the standard library and the runtime
+error[E1901]: only a package with `[system] code = true` can contain system code
+  help: add it to `tsootr.toml`, or use a package that hides the system code
+error[E1901]: `acme/virtio` contains system code, and `kernel` doesn't allow it
+  help: after a review, write `allow = ["acme/virtio"]` in the section `[system]`
 ```
 
-See [system layer](system-layer.md).
+See [system layer](system-layer.md#permission).
 
 ### E1902
 
