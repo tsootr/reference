@@ -31,7 +31,7 @@ Two rules keep the system layer from leaking into ordinary code:
 
 ## System code in packages
 
-A package can contain system code when it asks for it, for programs such as drivers and kernels. Still *planned* are [`--sys-check`](#tools) and some of the functions of `sys` below.
+A package can contain system code when it asks for it, for programs such as drivers and kernels. Still *planned* are [memory access](#memory-access), [`--sys-check`](#testing-system-code) and some of the functions of `sys` below.
 
 Such a package will be able to do what C can: read and write any address, calculate addresses, take and return memory by hand, see bytes as another type, choose exact layouts, and use the instructions of the processor. The dangerous lines are marked, and everything around them stays ordinary Tsootr.
 
@@ -182,6 +182,48 @@ fn byte_of(r: Register, i: Int) -> Byte {
 }
 ```
 
+### Memory access
+
+*Planned.* A processor and a compiler may change the order of reads and writes, as long as one thread doesn't notice. Devices and other threads do notice, so system code can say which order it needs.
+
+1. `sys.allocate(size)` gives the address of new memory with `size` bytes, aligned to 16, and `sys.free(p, size)` gives it back. The bytes have no known value at the start. `size` is greater than 0; otherwise `allocate` panics. `sys.with_ptr(x, f)` calls `f` with the address of `x`, which is valid until `f` ends.
+2. `p.volatile_read()` and `p.volatile_write(x)` are for the registers of a device. Each call is exactly one access of the size of `T`: the compiler never removes it, repeats it, splits it, or joins it with another one, and all volatile accesses of a thread happen in the order in which they are written. `T` is `Plain`, has a [fixed layout](#memory-layout), and has 1, 2, 4 or 8 bytes (`E1302`). The address is a multiple of the size.
+3. A volatile access says nothing to other threads. Threads use atomics.
+4. An atomic operation takes a `sys.Order` as its last argument, which is known during compilation. Without it, the order is `.Sequential`.
+
+   | Order | Meaning |
+   |---|---|
+   | `.Relaxed` | the operation is one step, and says nothing about other memory. For counters |
+   | `.Acquire` | what comes later in this thread stays after this read. For taking a lock |
+   | `.Release` | what comes earlier in this thread stays before this write. For giving a lock back |
+   | `.AcquireRelease` | both, for an operation that reads and writes |
+   | `.Sequential` | both, and all threads see all `.Sequential` operations in the same order |
+
+   A thread that reads with `.Acquire` what another one wrote with `.Release` also sees everything that the other one wrote before.
+5. `atomic_load` can't have `.Release` or `.AcquireRelease`, and `atomic_store` can't have `.Acquire` or `.AcquireRelease` (`E1302`). When `atomic_compare_swap` finds another value, it only reads, and the writing part of its order has no effect.
+6. `sys.fence(order)` orders the reads and writes around it, volatile ones too, without an access of its own. It can't have `.Relaxed` (`E1302`). `sys.compiler_fence(order)` does the same only for the compiler. It is enough between a thread and an interrupt or a signal on the same processor.
+7. `Atomic<T>` of [std/sync](https://github.com/tsootr/std-docs/blob/main/sync.md) has no orders. It is always `.Sequential`.
+
+```tsootr fragment
+/// The registers of a network card.
+@repr(C)
+struct Registers { status: UInt32, tail: UInt32 }
+
+/// Tells the card that there are packets up to `tail`.
+///
+/// Safety: `card` is the address of its registers.
+@system
+fn announce(card: sys.PtrMut<Registers>, tail: UInt32) -> () {
+    val at = card.addr() + UInt(sys.offset_of<Registers>("tail"));
+    // Safety: the caller answers for `card`. The packets were written before
+    // the fence, so the card finds them.
+    @system {
+        sys.fence(.Release);
+        sys.PtrMut<UInt32>.at(at).volatile_write(tail);
+    }
+}
+```
+
 ### Calling functions of the operating system and of drivers
 
 `@extern(c, "name")` declares a function of a shared library, as a package that [calls C](interop.md) does, but in system code the signature may use `sys.Ptr`, `@repr(C)` structs by value or by address, and callbacks.
@@ -228,8 +270,8 @@ These are compiled straight to the instructions they name. They are the only pla
 | `sys.syscall(n: Int, args: [UInt; K]) -> Int` | a system call, on the targets where the kernel's system call numbers are stable (Linux) |
 | `sys.Context`, `sys.context_switch(mut from: Context, to: Context) -> ()` | saves the callee-saved registers and the stack pointer of the current task, and resumes another. The scheduler's task switch ([runtime](runtime.md#scheduler)) |
 | `sys.new_context(stack: sys.PtrMut<Byte>, size: Int, entry: extern fn(UInt) -> Never, arg: UInt) -> Context` | a context that starts `entry` on a fresh stack |
-| `sys.atomic_load`, `atomic_store`, `atomic_swap`, `atomic_compare_swap`, `atomic_add` | on an address. All threads see these steps in the same order; weaker orders come with the first processor that gains from them (*planned*). `std/sync` ([sync](https://github.com/tsootr/std-docs/blob/main/sync.md)) is built on them |
-| `sys.volatile_read`, `sys.volatile_write` | accesses the compiler never removes or reorders: memory shared with the kernel or a device |
+| `sys.atomic_load`, `atomic_store`, `atomic_swap`, `atomic_compare_swap`, `atomic_add` | on an address. All threads see these steps in the same order; [weaker orders](#memory-access) are *planned*. `std/sync` ([sync](https://github.com/tsootr/std-docs/blob/main/sync.md)) is built on them |
+| `volatile_read`, `volatile_write` of an address, `sys.fence`, `sys.compiler_fence` | [memory that a device uses](#memory-access), and the order of accesses (*planned*) |
 | `sys.cpu_features() -> CpuFeatures` | the instruction sets of the running processor; used to bind `@multiversion` functions at startup ([simd](https://github.com/tsootr/std-docs/blob/main/simd.md#processor-levels-and-multiversion)) |
 | `sys.local_of<T>() -> UInt` | the address of the one `T` of the running thread, such as its part of the scheduler. All bytes are 0 at the start |
 | `sys.entry_args() -> (Int, sys.Ptr<sys.Ptr<Byte>>, sys.Ptr<sys.Ptr<Byte>>)` | the argument and environment vectors the operating system gave the process |
@@ -272,7 +314,23 @@ GPU completion is wired into the I/O reactor ([runtime](runtime.md#scheduler)) w
 
 ## Testing system code
 
-System code is tested like any other code, plus one mode: `tsootr test --sys-check` runs the standard library's tests with every `sys.Ptr` access checked against a record of which memory is allocated and how large it is. A read past the end of a buffer or after its release fails the test with the line of the access, instead of corrupting memory. The release build has no such checks.
+System code is tested like any other code. In addition, `--sys-check` looks at each access to an address before it happens (*planned*). A mistake then ends the test with the line of the access, instead of changing memory that belongs to something else.
+
+1. `tsootr test` has `--sys-check` on when the package has `code = true`, and `--no-sys-check` turns it off. In every other package it is off, and `--sys-check` turns it on. `tsootr run --sys-check` does the same for a program. `tsootr build` doesn't have it, so a finished program has no such checks.
+2. It checks all system code of the program, also that of dependencies and of the standard library: `read`, `write`, the volatile and atomic operations, and `copy_bytes`. Ordinary code can't make these mistakes.
+3. It finds an access to memory that is not, or no longer, in use: before or behind a block, after `free`, after the end of `with_ptr`, or at an address below 4096. It also finds a second `free`, a `free` with another size, and an atomic or volatile access at an address that isn't a multiple of the size.
+4. It knows the blocks of `sys.allocate`, `sys.with_ptr` and `sys.static_of`, and those of ordinary values such as lists. Memory from elsewhere, such as pages from a system call, a device or C, is allowed as a whole.
+5. A package that divides such memory itself says so with `sys.mark_free(p, size)` and `sys.mark_used(p, size)`. An access to memory that is marked as free is a mistake. Without `--sys-check`, both do nothing.
+6. A mistake isn't a panic: no `drop` and no `defer` runs, because memory may already be wrong. The test counts as failed, and the other tests still run. The report says what was accessed, how far it is from the nearest block, and the calls that led there.
+7. A test that passes isn't a proof. The check doesn't find two threads that use the same memory at the same time, a read of bytes that were never written, or an address that is wrong but lies in another block. A block that was given back is used again only after 16 MB more were given back, so an older address may be missed.
+
+```
+error: system code read 8 bytes directly behind a block of 64 bytes
+  --> src/ring.tsr:41:18
+   |
+41 |         val next = slots.offset(8).read();
+   |                    ^^^^^^^^^^^^^^^^^^^^^^
+```
 
 ## What stays out of the system layer
 
