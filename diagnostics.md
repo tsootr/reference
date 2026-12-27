@@ -300,7 +300,7 @@ The specifiers and their types: [str](https://github.com/tsootr/std-docs/blob/ma
 
 ### E0218
 
-Nothing in the function says what a type is: that of a variable or a value, or a type argument of a call. The type of a value before `.name`, `?.name`, `+` or `[…]`, of one that is called, that a `for` goes through or that a pattern takes apart, must be known at that place: in `val f = fn(x) => x.name;` the closure has to say it, `fn(x: User) => …`. A declaration without a value needs a type: `val x: Int;`. Or `.Red` stands where no type is expected, so nothing says which enum it belongs to.
+Nothing in the function says what a type is: that of a variable or a value, or a type argument of a call. In `Page.count()`, it can be the one of `Page`: `Page<Int>.count()` says it. The type of a value before `.name`, `?.name`, `+` or `[…]`, of one that is called, that a `for` goes through or that a pattern takes apart, must be known at that place: in `val f = fn(x) => x.name;` the closure has to say it, `fn(x: User) => …`. A declaration without a value needs a type: `val x: Int;`. Or `.Red` stands where no type is expected, so nothing says which enum it belongs to.
 
 ```text
 error[E0218]: nothing says what the type of `xs` is: only `List<_>` is known

@@ -14,7 +14,7 @@ Ordinary Tsootr deliberately can't express any of this: it has no addresses, no 
 
 ## Where system code is allowed
 
-In the standard library and the runtime, a function, `impl` block or type marked `@system` may use the features of this chapter. Packages with a permission have [stricter marks](#marks). They replace these ones step by step (*planned*): `std/sys` and the lowest part of the runtime already have them. Everywhere else, the compiler refuses `@system`:
+In the standard library and the runtime, a function, `impl` block or type marked `@system` may use the features of this chapter. Packages with a permission have [stricter marks](#marks). They replace these ones step by step (*planned*): `std/sys` and a large part of the runtime already have them. Everywhere else, the compiler refuses `@system`:
 
 ```
 error[E1901]: only a package with `[system] code = true` can contain system code
@@ -54,7 +54,7 @@ Such a package will be able to do what C can: read and write any address, calcul
 1. `@system { … }` is a block in which system code is allowed. It has a value, like every block. Closures written in it belong to it, and functions declared in it don't. Whoever writes the block has checked that nothing the program does can make it go wrong.
 2. `@system` on a function says that the *caller* has to make sure of something. Such a function can be called, or used as a value, only in a `@system` block (`E1901`). A method of an `impl` can have the mark only if the trait declares it (`E0605`), and `main` can't have it.
 3. The body of a `@system` function is ordinary code. It uses `@system` blocks as well, so the dangerous lines stay visible.
-4. The built-in functions of `sys`, and the methods that read or write at an address, are `@system` functions.
+4. The functions of `sys` that need something from their caller are `@system` functions, and so are the methods that read or write at an address. The others, such as `size_of`, are ordinary functions of a module that only system code can import.
 5. A comment that begins with `Safety:` stands before each block and in the documentation of each function. Before a block it says why the block is right. For a function it says what the caller has to make sure of. A missing one is an error (`E1905`).
 6. An address can appear in the signature of a `pub` function only if the function is `@system` (`E1902`).
 
