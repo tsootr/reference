@@ -56,6 +56,7 @@ Every package has a `tsootr.toml` in its directory ([modules](modules.md#package
 | | `std_features` | a list of optional parts of the standard library, such as `["http3"]` |
 | | `release.lto` | `true` or `false` |
 | | `comptime_steps` | the step budget of compile-time code ([attributes](attributes.md#comptime)), a positive integer. The default is 10000000 |
+| `[image]` | `address`, `load_address`, `stack` | where a program without an operating system is in memory ([system layer](system-layer.md#the-image), *planned*) |
 | `[gpu]` | `targets` | the GPU and NPU code to include ([19](https://github.com/tsootr/book/blob/main/19-gpu-programming.md#targets)) |
 | `[system]` | `code` | `true` lets the package contain system code ([system layer](system-layer.md#permission)) |
 | | `allow` | a list of the dependencies that may contain it, also of those used through others, such as `["github.com/acme/virtio"]` |
@@ -80,7 +81,7 @@ Every package has a `tsootr.toml` in its directory ([modules](modules.md#package
 | `--contracts=all\|pub\|none` | which contract clauses the program checks ([contracts](contracts.md#checking)); the default is `all` |
 | `--strip` | leaves out what only a debugger needs: the names of functions, the lines, and the variables. The program runs the same, and a panic still reports its lines |
 | `--release` | an optimised program, in `target/release/`, which checks no contract (*planned*) |
-| `--target t` | a program for another system (*planned*). Now it is always Linux on x86-64 |
+| `--target t` | a program for another system (*planned*). Now it is always Linux on x86-64. The next one is `none-x64`, for [programs without an operating system](system-layer.md#programs-without-an-operating-system) |
 
 The object file holds the whole program with its standard library, and starts at the symbol `_start`. `ld -o app target/debug/app.o` makes the same program of it. Its code has to be below 2 GiB and can't be moved when the program starts, so a linker that makes such programs by default needs the option `-no-pie`.
 

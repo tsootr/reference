@@ -167,6 +167,7 @@ System code exchanges structs with the kernel and with devices, so their layout 
 5. `sys.offset_of<T>("field")` gives the byte at which a field starts. It is a constant too. `T` is a struct with one of these attributes (`E0201`). The name is written in the call as a text without `{…}` (`E0410`), and the struct has a field with it (`E0204`).
 6. `read` and `write` of an address work at every byte, so they can be used for a field of a packed struct. Atomic operations need an address that is a multiple of the size.
 7. There are no fields of single bits. Their order depends on the compiler of C, so a number and `<<`, `&` and `|` say more clearly which bits are meant.
+8. `sys.static_of<T>(align: 4096)` gives memory whose address is a multiple of `align`, a power of two up to 4096 (`E1302`), for a table that the processor reads. Without `align`, it is that of `T`. When several calls for the same `T` ask for different ones, the largest counts (*planned*).
 
 ```tsootr fragment
 /// A register of a device: one number, or its four bytes.
@@ -294,6 +295,7 @@ The compiler emits the process entry point itself and calls the runtime's start 
 | macOS | through `libSystem`, the operating system's own library, with `@extern(c)`: on macOS that library is the only stable interface to the kernel |
 | Windows | through `kernel32`, `ntdll`, `ws2_32` and `crypt32`, with `@extern(c)` |
 | `wasm32-wasi` | through the WASI functions the host provides, declared with `@extern(wasm, "module", "name")` |
+| `none-x64` (*planned*) | there is none: [the program does it itself](#programs-without-an-operating-system) |
 | `wasm32-web` (open) | through functions provided by a small JavaScript file that the compiler generates with the program; needed by the `webgpu` backend ([19](https://github.com/tsootr/book/blob/main/19-gpu-programming.md#targets)) |
 
 On macOS and Windows the standard library calls libraries written in C, but those libraries are part of the operating system: nothing written in C ships with the program.
@@ -311,6 +313,76 @@ GPU drivers are reached the same way:
 | `CpuGpu` | none: ordinary Tsootr |
 
 GPU completion is wired into the I/O reactor ([runtime](runtime.md#scheduler)) with each driver's event or fence objects, so waiting for the GPU parks a task like waiting for a socket.
+
+## Programs without an operating system
+
+*Planned.* A kernel, a boot loader or the program of a small device runs where no operating system is. The target `none-x64` builds such a program: `tsootr build --target none-x64`. It is ordinary Tsootr, checked in the same way, but nothing answers a system call, gives memory or shows a panic. The program does that itself.
+
+```tsootr fragment
+import std/sys;
+
+/// Starts here. `sys.start_value()` is what the loader left for the program.
+fn main() -> Never {
+    val memory = Memory.found_by(sys.start_value());
+    …
+}
+
+/// Safety: only the runtime calls it.
+@system
+@supplies(pages)
+fn more_pages(size: Int) -> Option<sys.PtrMut<Byte>> { … }
+
+@supplies(panic)
+fn show_panic(report: sys.PanicReport) -> Never {
+    report.lines(fn(line) { serial_line(line); });
+    halt()
+}
+```
+
+### The image
+
+1. A binary for `none-x64` is an ELF file without a table of libraries: `target/none-x64/debug/<name>`. The package needs `code = true` ([permission](#permission)). A package that names only this target in `[build] targets` is built for it without `--target`.
+2. `[image]` in `tsootr.toml` says where the program is in memory. A wrong value is an error (`E1204`).
+
+   | Field | Value | Default |
+   |---|---|---|
+   | `address` | the address at which the program runs, as a text: `"0x100000"`. A multiple of 4096. The whole program is below 2 GiB, or in the highest 2 GiB | `"0x100000"` |
+   | `load_address` | where the loader puts it, when that is another address: a kernel often runs at the top of the address space and is loaded at the bottom | `address` |
+   | `stack` | the size of the first stack in bytes, a multiple of 4096 | `65536` |
+
+3. The program starts with `main`, which takes nothing, returns `Never` and has no `fails` clause (`E0125`). `sys.start_value()` gives the number that the loader passed, as the first argument of a C function is passed. On other targets, calling it is an error (`E1906`).
+4. Before `main`, the program goes to its own stack. It expects from the loader: the processor is in 64-bit mode, the image is at its address, the memory that the file doesn't fill is 0, interrupts are off, and the instructions of SSE2 work.
+5. The program never uses memory below the stack pointer, so an interrupt can use the same stack. A stack that is used up is noticed as on other targets. A program with several stacks sets the limit with `sys.stack_limit()` when it changes them.
+6. One processor runs the program. `sys.local_of` gives memory that exists once, like `sys.static_of`.
+
+### What the target has
+
+1. Everything that is only computation works: numbers, texts, collections, closures, traits, contracts, `defer` and `isolate`.
+2. These need a system, and using them is an error that names the place (`E1906`): tasks (`scope`, `spawn`, `select`, `parallel for`), what waits (channels, `Mutex`, `sleep`, `timeout`), `sys.syscall`, and C functions.
+3. `main` holds no capability, because no system provides one. A function that needs one is called inside a `using` with an implementation of the program, such as a `Stdio` that writes to the serial port. Without it, the call is an error (`E1001`).
+4. Only code that the program can reach counts. A package can contain functions for both kinds of targets, and `std` is the same for all.
+5. `tsootr test` builds the tests of the package for this computer, where they can use everything. `tsootr run` refuses a package whose only target is `none-x64`, and shows how to build it.
+
+### Memory
+
+1. The runtime asks a function of the program for memory: the one with `@supplies(pages)`. It takes a size in bytes, a multiple of 4096, and returns the address of so much memory, or `none`. The address is a multiple of 4096, the memory is used by nobody else, and the program doesn't take it back. The function is a `@system` function, because it promises this.
+2. A program without such a function can't allocate. Code that would allocate is an error (`E1906`), which shows the calls that lead there. What doesn't allocate can be used: numbers, structs, arrays, `Option`, iteration, closures that are only lent, and constant texts.
+3. The supplying function can't allocate itself, also not through other functions (`E1907`).
+4. The runtime divides the memory into blocks and uses them again. When the function returns `none`, the program ends as with any fatal error ([below](#the-end-of-a-program)): running out of memory is no panic.
+
+### The end of a program
+
+1. The program has one function with `@supplies(panic)`. It takes a `sys.PanicReport` and returns `Never`. A missing one is an error (`E1907`).
+2. The runtime calls it when a panic reaches the end of `main`, after every `defer` and `drop` has run. It also calls it at once for a fatal error: a second panic, a stack that is used up, or no memory.
+3. `report.lines(f)` calls `f` with each line of the text that other programs write to standard error: the message, then the calls. `report.is_fatal()` says whether the program ended at once.
+4. A report never allocates, and neither can the function that shows it (`E1907`). The numbers in the message of a panic of the language, such as `index 5 is out of bounds for length 3`, are written into memory that is kept for them. A line longer than 256 bytes is cut.
+5. After a fatal error, the function runs on a small stack of its own, 16 KB, because the first one may be used up. When it panics itself, the processor stops: interrupts are turned off, and it halts for ever.
+
+### Functions that the program supplies
+
+1. `@supplies(pages)` and `@supplies(panic)` stand on a function without type parameters, `with` and `fails`, in a package with system code (`E1901`). Another form of the function is an error (`E1907`).
+2. A program has at most one function for each. Two of them are an error that shows both (`E1907`). They can be in any package of the program, so a package for a board can bring them.
+3. On a target with a system they have no effect.
 
 ## Testing system code
 
@@ -343,4 +415,6 @@ The system layer is for talking to the kernel and to drivers, not for speed. Cod
 - **No mode without checks.** A kernel needs addresses in a few places, not everywhere. The kernel Asterinas, in Rust, keeps the code that can break memory safety in 14 % of its lines, and its authors measured a speed on par with Linux. In three other kernels in Rust, that part was 44 to 66 %.
 - **Libraries loaded at run time.** Linking against a driver at build time would require each vendor's toolkit to build a program and would stop it from starting where the driver is missing. Loading at run time, with optional symbols, gives one binary that works on every machine and uses what it finds.
 - **Built-ins for the few things only instructions can do.** Switching stacks, atomics, system calls and reading the processor's features are single instructions. Making them compiler built-ins removes the need for assembly source, and keeps them visible as named operations.
+- **A program without a system uses the same language.** There is no second, smaller standard library to learn, as `core` and `alloc` are in Rust. What a program can use follows from what it supplies, and the compiler checks only code that the program reaches.
+- **Functions with a mark, not a call at the start.** If the program registered its functions while it runs, a panic before that would find none, and the compiler couldn't know whether allocation is possible.
 - **Prior art:** see [design and research](https://github.com/tsootr/bootstrap/blob/main/docs/internals/research/design-and-research.md#prior-art-behind-each-decision).
