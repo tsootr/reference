@@ -111,7 +111,7 @@ Rule: [names and bindings](names-and-bindings.md#scopes).
 
 ### E0125
 
-`main` has a form that a program can't start with: it returns a value (`()` and `Never` have none), it has type parameters, it is a `comptime fn`, or it takes something else than the arguments of the command line.
+`main` has a form that a program can't start with: it returns a value (`()` and `Never` have none), it has type parameters, it is a `comptime fn`, it takes something else than the arguments of the command line, or its `with` clause names a capability that the program declares itself, which no system provides.
 
 ```text
 error[E0125]: `main` can't return a value
@@ -693,6 +693,13 @@ Creating a value can require a capability too, when an `impl` block of its type 
 ```text
 error[E1001]: creating `TempFile` requires capability `Stdio`
   help: add `with Stdio` to the signature of `create`
+```
+
+The implementations of the system, such as `SystemFs`, can be named only where the real capability is held: in `main` and in an `@integration` test ([capabilities](capabilities.md#the-rights-of-a-program)):
+
+```text
+error[E1001]: `load` can't use `SystemFs`: only `main` and `@integration` tests hold the real `Fs`
+  help: call `Fs`, which is what the caller provides
 ```
 
 Rule: [capabilities](capabilities.md#requiring-capabilities). Example: [12](https://github.com/tsootr/book/blob/main/12-capabilities.md#rules).

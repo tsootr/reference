@@ -294,7 +294,7 @@ These are compiled straight to the instructions they name. They are the only pla
 | `sys.signal_return` | the return path a signal handler needs on Linux, so the runtime's handlers are ordinary `@extern_callback` functions |
 | `sys.port_read`, `sys.read_control`, `sys.interrupts_off` and others | [instructions for programs without an operating system](#instructions-of-the-processor) |
 | `sys.square_root(x: Float) -> Float` | the instruction for the square root |
-| `sys.stack_limit() -> UInt` | the address of the number that every function compares the stack pointer with ([LIR](https://github.com/tsootr/bootstrap/blob/main/docs/internals/specs/lir.md#the-stack-check)) |
+| `sys.stack_limit() -> UInt` | the address of the number that every function compares the stack pointer with, and of [two others](#the-image) on `none-x64` ([LIR](https://github.com/tsootr/bootstrap/blob/main/docs/internals/specs/lir.md#the-stack-check)) |
 | `sys.start_thread(flags: UInt, stack: UInt, locals: UInt) -> Int` | starts a thread with the system call `clone`, on the stack that ends with the frame at `stack`. `locals` is the address of the memory for `local_of` |
 | `sys.switch_stack(from: UInt, to: UInt) -> ()` | writes the state of the current stack to `from`, and goes on with the one at `to` ([LIR](https://github.com/tsootr/bootstrap/blob/main/docs/internals/specs/lir.md#tasks)) |
 | `sys.this_frame() -> UInt`, `sys.call_table() -> UInt` | the address of the frame of the running function, and of the table of calls that the compiler writes ([LIR](https://github.com/tsootr/bootstrap/blob/main/docs/internals/specs/lir.md#panics)), for panics ([runtime](runtime.md#panics)) |
@@ -368,14 +368,15 @@ fn show_panic(report: sys.PanicReport) -> Never {
 
 3. The program starts with `main`, which takes nothing, returns `Never` and has no `fails` clause (`E0125`). `sys.start_value()` gives the number that the loader passed, as the first argument of a C function is passed. On other targets, calling it is an error (`E1906`).
 4. Before `main`, the program goes to its own stack. It expects from the loader: the processor is in 64-bit mode, the image is at its address, the memory that the file doesn't fill is 0, interrupts are off, and the instructions of SSE2 work.
-5. The program never uses memory below the stack pointer, so an interrupt can use the same stack. A stack that is used up is noticed as on other targets. A program with several stacks sets the limit with `sys.stack_limit()` when it changes them. The runtime needs 8192 bytes below the limit.
-6. One processor runs the program. `sys.local_of` gives memory that exists once, like `sys.static_of`.
+5. The program never uses memory below the stack pointer, so an interrupt can use the same stack. A stack that is used up is noticed as on other targets. The runtime needs 8192 bytes below the limit.
+6. Three `UInt` that begin at `sys.stack_limit()` belong to the running stack: the limit, how far above it the runtime destroys nested values in another way that needs less stack (half of the room is right), and how many `drop`s and `defer` actions run on the stack. A program with several stacks saves all three when it leaves one, and writes them when it comes back. A new stack starts with 0 as the third. Interrupts are off meanwhile.
+7. One processor runs the program. `sys.local_of` gives memory that exists once, like `sys.static_of`.
 
 ### What the target has
 
 1. Everything that is only computation works: numbers, texts, collections, closures, traits, contracts, `defer` and `isolate`. Some of it needs [memory](#memory).
 2. These need a system, and using them is an error that names the place (`E1906`): tasks (`scope`, `spawn`, `select`, `parallel for`), what waits (channels, `Mutex`, `sleep`, `timeout`), `sys.syscall`, and C functions.
-3. `main` holds no capability, because no system provides one. A function that needs one is called inside a `using` with an implementation of the program, such as a `Stdio` that writes to the serial port. Without it, the call is an error (`E1001`).
+3. `main` holds no capability, because no system provides one, and can't name one in a `with` clause (`E1001`). A function that needs one is called inside a `using` with an implementation of the program, such as a `Stdio` that writes to the serial port. Without it, the call is an error (`E1001`).
 4. Only code that the program can reach counts. A package can contain functions for both kinds of targets, and `std` is the same for all.
 5. `tsootr test` builds the tests of the package for this computer, where they can use everything. `tsootr run` refuses a package whose only target is `none-x64`, and shows how to build it.
 

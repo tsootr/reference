@@ -21,7 +21,8 @@ A command or a flag marked *planned* doesn't exist yet, and `tsootr` refuses it.
 | `tsootr update [pkg]` | update the lock file (*planned*) |
 | `tsootr vendor` | copy dependencies into `vendor/` (*planned*) |
 | `tsootr audit --system [path] [--std] [--format json]` | list the system code of a package and its dependencies ([below](#tsootr-audit---system)) |
-| `tsootr audit [caps]` | vulnerability advisories / capability usage per dependency (*planned*) |
+| `tsootr audit --caps [path] [--bin name] [--target t] [--format json]` | list the capabilities of a program, and the packages that can go round them ([below](#tsootr-audit---caps)) |
+| `tsootr audit` | vulnerability advisories (*planned*) |
 | `tsootr expand <file>` | print the code that each derive generates for the types of a file; for a derive that is built into the compiler, code that does the same |
 | `tsootr parse <file> [--tree]` | report syntax errors; `--tree` prints the syntax tree (for working on the compiler) |
 | `tsootr dump sir [--raw] [path]` | print the compiler's intermediate code of a package or a file that checks without errors; `--raw` prints it before the ownership pass; a function the compiler can't lower yet is printed without its body, with the reason ([SIR](https://github.com/tsootr/bootstrap/blob/main/docs/internals/specs/sir.md); for working on the compiler) |
@@ -164,6 +165,41 @@ github.com/acme/virtio 1.2.0, not allowed
 | | `allowed` | whether every package that is built and needs it names it in `allow`; for a package that is built, whether it has `code = true` |
 | | `functions`, `blocks`, `impls` | how many entries it has |
 | | `lines`, `system_lines` | its lines of code, and those that are system code |
+
+## `tsootr audit --caps`
+
+`tsootr audit --caps` lists the [rights of a program](capabilities.md#the-rights-of-a-program): the capabilities that it uses, and the packages whose code can go round them.
+
+```
+$ tsootr audit --caps
+notes 0.1.0, program notes for linux-x64
+  Fs     src/main.tsr:12, through github.com/acme/store
+  Stdio  src/main.tsr:9
+  `main` has no `with` clause; this one is enough: `with Fs, Stdio`
+
+packages that can reach the system without a capability:
+  github.com/acme/store 1.2.0  system code
+  github.com/acme/zlib 0.3.1   functions of C
+```
+
+1. The path, `--bin` and `--target` mean the same as for [`tsootr build`](#tsootr-build). Without `--bin`, every program of the package is listed. A single `.tsr` file can be listed too.
+2. A capability is used when code of `main` requires it from outside, by the rules of [`E1001`](capabilities.md#requiring-capabilities). So it is listed also when the function that `main` calls names it in its clause and never gets to use it. What a `using` provides isn't listed, unless it is the implementation of the system.
+3. A capability has the first place in `main` that requires it. When the function called there is of another package, the list names that package, but not the standard library.
+4. When `main` has a clause, the list also has the capabilities that it names and doesn't use, as "declared, not used". Without a clause, the list shows one that would be enough.
+5. A package is listed with "system code" when it has `[system] code = true`, and with "functions of C" when it has `[interop] c = true`. What a package needs only for its own tests is left out, and so is the standard library, because it is the same for every program.
+6. The program has to be free of errors, also of those that its target causes for its capabilities. The exit code is 0 with a list, 1 with such errors, and 2 when the command couldn't run.
+7. With `--format json`, the list is one JSON object per line and nothing else.
+
+| Object | Field | Value |
+|---|---|---|
+| capability | `kind` | `"capability"` |
+| | `program`, `target` | the program that it belongs to |
+| | `name` | such as `"Fs"` |
+| | `declared`, `used` | whether the clause of `main` names it, and whether the program uses it |
+| | `file`, `line`, `through` | the place in `main`, and the other package. `null` if there is none |
+| package | `kind` | `"package"` |
+| | `package`, `version` | its path and its version |
+| | `system_code`, `c` | what it has |
 
 ## Lints
 

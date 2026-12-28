@@ -55,11 +55,39 @@ fn main() -> () { use_file(TempFile.create("a.tmp")); }
 
 ## Where capabilities come from
 
-1. `main` holds every standard capability, with the system implementations.
+1. `main` holds capabilities with the system implementations: those that its `with` clause names, or every standard one without a clause ([the rights of a program](#the-rights-of-a-program)).
 2. A `test` holds no capability. A test with a `with C` clause, allowed only on `@integration` tests, holds the real implementation of `C`.
 3. A doc test holds the capabilities listed in [doc tests](https://github.com/tsootr/bootstrap/blob/main/docs/internals/specs/doc-tests.md#the-environment-of-a-run).
 4. A closure or a task can use the capabilities available where it is created. It keeps the implementations of those that its code requires, and no others. A closure has no `with` clause. A function used as a value does the same: `xs.map(log_it)` requires the capabilities of `log_it` (`E1001`).
 5. `spawn` passes the current capabilities to the new task.
+
+## The rights of a program
+
+The capabilities of `main` are the most that a program can use. Whoever runs it can read them in one line.
+
+1. `fn main() -> () with Stdio, Fs` holds `Stdio` and `Fs`, and no others. Code in `main` that requires another one is an error (`E1001`), unless a `using` provides it. `with Std` names every standard capability, like leaving out the clause.
+2. The clause names standard capabilities only (`E0125`). One that the program declares itself has no system implementation, so `main` provides it with `using`.
+3. A call of `main` requires the capabilities that `main` holds (`E1001`), and so does using it as a function value.
+4. The system implementations are `SystemClock`, `SystemNet`, `SystemFs`, `SystemEnv`, `SystemRand`, `SystemStdio` and `SystemProcess`. Outside the standard library, only code that holds the real capability can name them: the body of `main`, and that of an `@integration` test, for the capabilities they hold. Elsewhere it is an error (`E1001`), also in a function with a `with` clause, because its caller may have provided another implementation. Such a function calls the capability, `Fs.read(…)`, or takes the implementation as a parameter.
+5. Every test can name `SystemClock`, and so can every function in a file named `*_test.tsr` or in `tests/`: the clock of a test is virtual ([testing](testing.md#running-tests)).
+6. A target can lack a capability. A `main` without a clause holds those that the target has. Naming one that the target lacks in the clause, or requiring it, is an error (`E1001`). `linux-x64` has all of them. `none-x64` has none ([system layer](system-layer.md#what-the-target-has)).
+7. The arguments of `main`, the report of a panic and the error of a `main` that fails need no capability.
+8. System code and functions of C can reach the system without a capability. The compiler can't check them, so [`tsootr audit --caps`](cli.md#tsootr-audit---caps) lists the packages that contain any.
+9. The capabilities are checked during compilation only. The operating system doesn't learn of them, and doesn't enforce them.
+
+```tsootr
+fn main() -> () with Stdio {
+    println("this program can print, and nothing else");
+}
+// Output: this program can print, and nothing else
+```
+
+```tsootr compile_fail E1001
+fn main() -> () with Stdio {
+    // error[E1001]: `main` requires capability `Env`
+    println(env.args().len());
+}
+```
 
 ## Performance
 
