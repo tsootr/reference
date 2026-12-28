@@ -1,5 +1,7 @@
 # Kernels
 
+> **Not frozen.** Kernels don't belong to [the core](versions.md#the-core), and can change with every version.
+
 The rules for GPU kernels: thread kernels (`@kernel`) and tile kernels (`@tile_kernel`). The book explains them in [19](https://github.com/tsootr/book/blob/main/19-gpu-programming.md). Devices, buffers and launches are documented in [std/gpu](https://github.com/tsootr/std-docs/blob/main/gpu.md), tensors and model operations in [std/gpu-ops](https://github.com/tsootr/std-docs/blob/main/gpu-ops.md).
 
 ## Thread kernels

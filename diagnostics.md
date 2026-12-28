@@ -432,7 +432,7 @@ Rule: [memory](memory.md#exclusivity). Example: [06](https://github.com/tsootr/b
 
 ### E0312
 
-A function with [`@no_alloc`](memory.md#functions-that-dont-allocate) can reach an allocation, or a call that the compiler can't follow: of a C function, or of a method without the mark on a `dyn` value or a capability. The error shows the calls that lead there. Also the attribute on a C function, a `comptime fn` or `main`.
+A function with [`@no_alloc`](memory.md#functions-that-dont-allocate) can reach an allocation, or a call that the compiler can't follow: of a C function, or of a method without the mark on a value of a trait type or a capability. The error shows the calls that lead there. Also the attribute on a C function, a `comptime fn` or `main`.
 
 ```text
 error[E0312]: `next_slot` can't allocate, and this does

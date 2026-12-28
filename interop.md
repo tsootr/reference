@@ -1,5 +1,7 @@
 # Calling C
 
+> **Not frozen.** Calling C doesn't belong to [the core](versions.md#the-core), and can change with every version.
+
 This page says how a package calls functions of a C library: which packages may do it, how a function is declared, and what each type becomes. [Chapter 18](https://github.com/tsootr/book/blob/main/18-writing-libraries.md#when-c-is-still-needed) explains when that is the right choice, and [std/interop](https://github.com/tsootr/std-docs/blob/main/interop.md) describes the types for text and objects of C.
 
 A package that wraps a compression library declares the library in its `tsootr.toml`:

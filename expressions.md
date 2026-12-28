@@ -118,12 +118,12 @@ The rules for conditions, pattern tests, `match`, loops, labels and indexing. Th
 ## Indexing and bounds checks
 
 1. `xs[i]` on a list, an array or `Bytes` panics when `i` is outside `0..len`. Map lookups return an `Option` instead ([std/map](https://github.com/tsootr/std-docs/blob/main/map.md)).
-2. Every check is performed unless the compiler proves it unnecessary. The compiler removes the check in these cases, and is required to:
+2. Every check is performed unless the compiler proves it unnecessary. *Planned*: the compiler removes the check in these cases, and is required to:
    1. iteration with `for` or an iterator over a collection, including `chunks_exact(n)`;
    2. a range loop `for i in 0..xs.len()` that indexes `xs` with `i`, when `xs` isn't changed in the loop;
    3. a constant index into a fixed-size array;
    4. an index whose range is known from its type or a mask: a `Byte` into a `[T; 256]`, `x & 255`, `x >> 24` on a `UInt32`;
    5. accesses covered by an earlier `guard` or `assert` on the same index and length;
    6. reads at constant positions below `n` inside a chunk of `chunks_exact(n)`.
-3. There is no unchecked index. `tsootr build --report=bounds` lists the checks that remain inside loops ([cli](cli.md)).
+3. There is no unchecked index. *Planned*: `tsootr build --report=bounds` lists the checks that remain inside loops ([cli](cli.md)).
 4. `xs[a..b]` on a list or an array is a new `List` with copies of the elements in the range, whose type implements `Copy` (`E0604`). On a `Str` it is the text between two byte positions. A range outside the length panics. Between the brackets, the start or the end may be left out: `xs[1..]`, `xs[..n]`, `xs[..]`. Everywhere else a range has both (`E0201`). Because the part is a new value, nothing can be changed through it: `xs[1..3].sort()` and `xs[1..3] = ys` are errors (`E0120`).

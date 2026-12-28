@@ -1,6 +1,6 @@
-# Grammar (EBNF, version 0)
+# Grammar (EBNF)
 
-> **Frozen as version 0** (December 2026). The parser in `bootstrap/crates/syntax` implements exactly this grammar, and every example of the documentation parses with it. From now on a change to the syntax is a deliberate language change: it is made here first, with the reason, and the parser, the formatter and the examples follow in the same change.
+> **Frozen** in version 0.0.1 ([versions and stability](versions.md)). The parser in `bootstrap/crates/syntax` implements exactly this grammar, and every example of the documentation parses with it. From now on a change to the syntax is a deliberate language change: it is made here first, with the reason, and the parser, the formatter and the examples follow in the same change.
 
 Notation: `X?` optional, `X*` zero or more, `X+` one or more, `( )` grouping, `|` alternatives, `'tok'` terminal. Newlines are whitespace (see [statement terminators](#statement-terminators)). `sep(X, S)` means `X (S X)* Option<S>`.
 
@@ -240,6 +240,8 @@ The grammar is therefore whitespace-insensitive. Code that loses or gains line b
 - `~` names the current package at the start of an import path, and is bitwise NOT in an expression.
 
 ## Changes since version 0
+
+Version 0 was a draft of this grammar, from before version 0.0.1 of the language.
 
 1. **Package names in import paths** (December 2026). A package is named by a URL-like path such as `github.com/tsootr/postgres` ([modules](modules.md#packages)), but version 0 allowed only plain names between the `/` of an import path, so importing such a package didn't parse. A segment may now join names with `.` or `-`, written without spaces. `.{` still starts the list of imported items, so `import a.b.{C};` imports `C` from the segment `a.b`.
 2. **Defaults in traits** (December 2026). The core traits give defaults to a type parameter and to an associated type, `trait Add<R = Self> { type Output = Self; … }` ([built-in types](builtin-types.md#core-traits)), so that `impl Add for Money` needs neither. Version 0 had no syntax for either. A trait's type parameter may now have a default, `<R = Self>`, and so may an associated type in a trait, `type Output = Self;`.

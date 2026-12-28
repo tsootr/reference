@@ -1,5 +1,7 @@
 # The `tsootr` tool
 
+> **Not frozen.** The commands and what they print don't belong to [the core](versions.md#the-core), and can change with every version.
+
 One binary does everything: compiler, build system, package manager, formatter, linter, test runner, documentation generator and language server.
 
 A command or a flag marked *planned* doesn't exist yet, and `tsootr` refuses it.
@@ -216,6 +218,7 @@ A lint finds code that is allowed and is probably a mistake. `tsootr check` runs
 9. `unnamed-literal-arg` is about a `Bool` or a number in a call, where nothing says what it is for ([functions](functions.md#arguments)).
 10. `pub-error-type` is about a public function of a library that `fails Error` ([errors](errors.md#error-types)).
 11. `needless-catch` is about a `catch` after an expression that can't fail ([errors](errors.md#catch)).
+12. `unchecked-block` is about a `bench` or a `fuzz` block. The commands for them are *planned*, and until then nothing checks what the block contains.
 
 ## `tsootr test` flags
 

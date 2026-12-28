@@ -46,7 +46,7 @@ The rules for structs, enums, methods, layout, traits and generics. The book exp
 4. `@repr(packed)` lays out the fields in declaration order without padding. A field can start at any byte. Reading, changing and lending it work as for every other struct.
 5. Every field of such a struct has a type with a fixed layout, and the struct has no type parameters, except for numbers such as `comptime N: Int`. Anything else is an error (`E1301`). So is one of these attributes on an enum, because bytes from elsewhere may be no variant of it. Use an integer, and `from_int` of an enum with `@repr(Int)`. The types with a fixed layout can't need their own size, as in `struct A { x: [Byte; sys.size_of<A>()] }` (`E0216`).
 6. The bytes of the padding have no defined value. A struct that leaves the program declares its padding as fields, such as `unused: [Byte; 3]`, and sets them to 0. Otherwise it may give away what was in memory before.
-7. Viewing bytes as values of a type (`Buffer.view<U>`) requires a type with a fixed layout for which all bytes are right. So it has no `Bool`, no `Char` and no address in it.
+7. *Planned*, with `std/gpu`: viewing bytes as values of a type (`Buffer.view<U>`) requires a type with a fixed layout for which all bytes are right. So it has no `Bool`, no `Char` and no address in it.
 
 ```tsootr fragment
 /// The start of a network packet of the protocol UDP. Its numbers have the

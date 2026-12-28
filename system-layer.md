@@ -1,5 +1,7 @@
 # The system layer
 
+> **Not frozen.** The functions of `std/sys` and the target `none-x64` don't belong to [the core](versions.md#the-core), and can change with every version. The marks of system code belong to it.
+
 The standard library promises that everything a web service needs is written in Tsootr, with no C ([18](https://github.com/tsootr/book/blob/main/18-writing-libraries.md)). Most of the standard library is ordinary Tsootr: TLS, cryptography, compression, image codecs, JSON and the GPU operations are computation on bytes and numbers, and the tools of [chapter 18](https://github.com/tsootr/book/blob/main/18-writing-libraries.md) are enough for them.
 
 A small part of the standard library and the runtime has to do something else. It has to talk to the operating system and to device drivers. Those interfaces are defined in terms of memory addresses, fixed memory layouts and the calling convention of C:

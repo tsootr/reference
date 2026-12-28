@@ -17,7 +17,7 @@ The rules for optional values, failing functions, `try`, `catch`, error types an
 3. `fail e` ends the function with the error `e`. The type of `e` is in the error set, or converts through `From` to exactly one type of it (`E0702`). Type arguments that `e` leaves open come from the one type of the set that fits: with `fails Bad<Int>`, `fail Bad { value: 3 }` is a `Bad<Int>`. `fail` has the type `Never`.
 4. `fail .Variant(…)` resolves the variant against the error set. It is an error when no type of the set, or two of them, have a variant of that name (`E0703`).
 5. A function without a `fails` clause can't fail. Its error set is `Never`.
-6. Adding a type to the `fails` clause of a `pub` function is a breaking change ([cli](cli.md): `tsootr semver`).
+6. Adding a type to the `fails` clause of a `pub` function is a breaking change (*planned*: [`tsootr semver`](cli.md) reports it).
 
 ## Calling a failing function
 

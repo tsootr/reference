@@ -45,16 +45,16 @@ The rules for modules, imports, visibility and packages. The book explains them 
 
 1. A package is a directory containing `tsootr.toml`. It holds one library module tree, one or more binaries, or both.
 2. A package is identified by a URL-like path such as `github.com/acme/billing`.
-3. The version of each dependency is the lowest version that satisfies every requirement in the build (minimal version selection). `tsootr.lock` records the versions and the hashes of their contents.
-4. Two major versions of one package are two packages (`stripe` and `stripe/v2`). A build holds at most one version of each.
+3. *Planned*: the version of each dependency is the lowest version that satisfies every requirement in the build (minimal version selection). `tsootr.lock` records the versions and the hashes of their contents.
+4. *Planned*: two major versions of one package are two packages (`stripe` and `stripe/v2`). A build holds at most one version of each.
 5. A package has no code that runs when it is installed. Code generation runs through `comptime` ([attributes](attributes.md#comptime)), which has no capabilities.
-6. The packages of a workspace share one lock file and one build cache.
+6. *Planned*: the packages of a workspace share one lock file and one build cache.
 7. A dependency with a `path` is the package in that directory, seen from the `tsootr.toml` that lists it. It is listed with the name that it gives itself, and its version satisfies the `version` next to the `path`, if there is one. Two packages can't depend on each other, not through others either, and a build can't have two packages with the same name. Anything else is an error (`E1204`).
 8. A program contains the code of its dependencies, the files that they embed and the C libraries that they name, but not their tests and binaries. Errors in a dependency are reported; its lints aren't.
 9. Only the tests of a package can import what it lists in `[dev-dependencies]` (`E1205`). Packages that use this one don't need those dependencies.
 
 ## Editions
 
-1. The `edition` field of `tsootr.toml` fixes the syntax and the lints a package is compiled with.
+1. The `edition` field of `tsootr.toml` fixes the syntax a package is compiled with, and which lints are errors by default. A lint that only warns can come with any [version](versions.md#changes-of-the-core).
 2. A compiler compiles every published edition, and packages of different editions link together.
 3. Names are added to the prelude only by a new edition. A package keeps the prelude of its edition.

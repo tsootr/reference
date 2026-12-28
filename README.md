@@ -1,6 +1,6 @@
 # Tsootr language reference
 
-> **Status:** draft 0.1. The compiler is being built: it checks, runs and formats programs, and builds them for Linux on x86-64. A large part of the standard library is still missing, so many examples don't run yet ([development plan](https://github.com/tsootr/bootstrap/blob/main/docs/internals/specs/development-plan.md)). The outputs of the examples that run are checked by tests; the others were written by hand to show the intended behaviour.
+> **Status:** version 0.0.1, whose core is [frozen](versions.md). The compiler is being built: it checks, runs and formats programs, and builds them for Linux on x86-64. A large part of the standard library is still missing, so many examples don't run yet ([development plan](https://github.com/tsootr/bootstrap/blob/main/docs/internals/specs/development-plan.md)). The outputs of the examples that run are checked by tests; the others were written by hand to show the intended behaviour.
 > **Name:** "Tsootr" (`.tsr` files, the `tsootr` tool) is a provisional working name.
 
 Tsootr is a compiled, statically typed language for building **web services, APIs and networked backends**. This reference states its rules precisely, for looking things up. To learn the language, read [the book](https://github.com/tsootr/book/blob/main/README.md); for the API of a module, see the [standard library](https://github.com/tsootr/std-docs/blob/main/README.md).
@@ -31,7 +31,9 @@ Tsootr is a compiled, statically typed language for building **web services, API
 
 | Page | Contents |
 |---|---|
-| [Grammar](grammar.md) | the syntax, in EBNF (version 0, frozen) |
+| [Versions and stability](versions.md) | what a version promises, what belongs to the core, how it can change |
+| [Change log](CHANGELOG.md) | what each version changed |
+| [Grammar](grammar.md) | the syntax, in EBNF (frozen) |
 | [Keywords](keywords.md) | reserved words and what each one does |
 | [Operators](operators.md) | operators and their precedence |
 | [Built-in types](builtin-types.md) | the types and traits of the prelude, and the types the compiler implements |
@@ -56,7 +58,7 @@ Where a book chapter and a page here disagree, this reference is the authority, 
 
 ## Non-goals
 
-- Systems programming: operating-system kernels, drivers, embedded, manual memory layout.
+- Systems programming in ordinary code. Kernels and drivers need addresses and a fixed memory layout, which only a package with [system code](system-layer.md#system-code-in-packages) has.
 - Training machine-learning models in the standard library. GPU support targets running models (inference); training is left to packages ([19](https://github.com/tsootr/book/blob/main/19-gpu-programming.md)).
 - Maximum expressiveness: no higher-kinded types, no inheritance, no operator overloading on arbitrary symbols, no text macros.
 - Source compatibility with C or C++.

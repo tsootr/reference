@@ -9,7 +9,7 @@ One exception keeps APIs readable: a reserved keyword may name a function, a met
 | Keyword | Meaning | Chapter |
 |---|---|---|
 | `as` | import alias, named scope (`scope as s`) | [10](https://github.com/tsootr/book/blob/main/10-modules-and-packages.md), [13](https://github.com/tsootr/book/blob/main/13-concurrency.md) |
-| `bench` | benchmark declaration | [11](https://github.com/tsootr/book/blob/main/11-testing.md) |
+| `bench` | benchmark declaration (*planned*) | [11](https://github.com/tsootr/book/blob/main/11-testing.md) |
 | `break` `continue` | loop control | [03](https://github.com/tsootr/book/blob/main/03-control-flow.md) |
 | `capability` | marks a trait as a capability | [12](https://github.com/tsootr/book/blob/main/12-capabilities.md) |
 | `catch` | handle an error | [08](https://github.com/tsootr/book/blob/main/08-errors.md) |
@@ -24,7 +24,7 @@ One exception keeps APIs readable: a reserved keyword may name a function, a met
 | `false` `true` | `Bool` literals | [02](https://github.com/tsootr/book/blob/main/02-basics.md) |
 | `fn` | function declaration, function type `fn(T) -> U`, closure `fn(x) => …` | [04](https://github.com/tsootr/book/blob/main/04-functions.md) |
 | `for` `in` `while` `loop` | loops | [03](https://github.com/tsootr/book/blob/main/03-control-flow.md) |
-| `fuzz` | fuzz target | [11](https://github.com/tsootr/book/blob/main/11-testing.md) |
+| `fuzz` | fuzz target (*planned*) | [11](https://github.com/tsootr/book/blob/main/11-testing.md) |
 | `guard` | early exit | [03](https://github.com/tsootr/book/blob/main/03-control-flow.md) |
 | `if` | conditional | [03](https://github.com/tsootr/book/blob/main/03-control-flow.md) |
 | `impl` | implementation block | [05](https://github.com/tsootr/book/blob/main/05-structs-and-enums.md), [09](https://github.com/tsootr/book/blob/main/09-traits-and-generics.md) |
@@ -63,7 +63,7 @@ These words are keywords only in specific positions and can otherwise be used as
 | `requires` `ensures` | after a function signature (clause lists, see [16](https://github.com/tsootr/book/blob/main/16-contracts.md)) |
 | `invariant` | inside a struct body |
 | `group` | after `test` |
-| `measure` | inside a `bench` block: `measure { … }` |
+| `measure` | inside a `bench` block: `measure { … }` (*planned*) |
 | `timeout` | `timeout(d) { … }`, a scope with a deadline ([13](https://github.com/tsootr/book/blob/main/13-concurrency.md)) |
 | `race` | `race { … }`, a scope that keeps the first result ([13](https://github.com/tsootr/book/blob/main/13-concurrency.md)) |
 | `any` | `for (x: T) in any [where …]` in property tests |

@@ -20,7 +20,7 @@ Everything here is available without `import`. The complete API of each type is 
 
 `Int64` is another name for `Int`, `UInt64` for `UInt`, and `Byte` for `UInt8`: each pair is one type.
 
-Common integer methods: `abs`, `pow`, `min`, `max`, `clamp`, `checked_*`, `saturating_*`, `wrapping_*`, `div_euclid`, `gcd`, `to_str`, `parse` (on `Str`), bit methods (`rotate_left`, `count_ones`…) and byte order (`to_le_bytes`…). Float methods: `floor`, `ceil`, `round`, `sqrt`, `pow`, `ln`, trigonometry, `approx_eq`, `total_cmp`. The complete tables are in [std/math](https://github.com/tsootr/std-docs/blob/main/math.md); `Decimal` and `BigInt` are imported from there.
+Common integer methods: `abs`, `pow`, `min`, `max`, `clamp`, `checked_*`, `saturating_*`, `wrapping_*`, `div_euclid`, `gcd`, `to_str`, `parse` (on `Str`), bit methods (`rotate_left`, `count_ones`…) and byte order (`to_le_bytes`…, *planned*). Float methods: `floor`, `ceil`, `round`, `sqrt`, `pow`, `ln`, trigonometry, `total_cmp` and `approx_eq` (*planned*). The complete tables are in [std/math](https://github.com/tsootr/std-docs/blob/main/math.md); `Decimal` and `BigInt` (*planned*) are imported from there.
 
 ## Types the compiler implements
 
@@ -33,7 +33,7 @@ Most of the standard library is Tsootr code that anyone could have written. A fe
 | `Buffer<T>`, `ReadBuffer<T>`, `Shared<[T; N]>`, `Tile16<T>`, and the `gpu.*` functions used inside kernels | [gpu](https://github.com/tsootr/std-docs/blob/main/gpu.md), [19](https://github.com/tsootr/book/blob/main/19-gpu-programming.md) | they compile to the memory, barrier and matrix instructions of each GPU family |
 | `Tile<T>`, and `Tensor<T>` inside a tile kernel | [19](https://github.com/tsootr/book/blob/main/19-gpu-programming.md#tile-kernels), [gpu/ops](https://github.com/tsootr/std-docs/blob/main/gpu-ops.md) | the compiler spreads tiles over threads, vector units and matrix units |
 | the functions of `std/crypto/raw` | [crypto/raw](https://github.com/tsootr/std-docs/blob/main/crypto-raw.md) | AES, carry-less multiplication and SHA instructions, with constant-time fallbacks |
-| `sys.*` | [system layer](system-layer.md) | addresses, system calls and stack switching, for the standard library only |
+| `sys.*` | [system layer](system-layer.md) | addresses, system calls and stack switching, for the standard library and for [packages that ask for it](system-layer.md#system-code-in-packages) |
 
 Everything built on top of them (the GPU runtime, the inference operations, the codecs, TLS) is ordinary Tsootr.
 
@@ -95,7 +95,7 @@ Full APIs: [list](https://github.com/tsootr/std-docs/blob/main/list.md), [map](h
 | `Weak<T>` | non-owning handle to an `Rc` (single task) | ✗ |
 | `Cell<T>` | runtime-checked exclusive mutation (single task) | ✗ |
 
-`Mutex`, `RwLock`, `Atomic`, `Once`, `Lazy` and `Semaphore` live in `std/sync`. Full API: [std/sync](https://github.com/tsootr/std-docs/blob/main/sync.md).
+`Mutex` and `Atomic` live in `std/sync`. *Planned*: `RwLock`, `Once`, `Lazy` and `Semaphore`. Full API: [std/sync](https://github.com/tsootr/std-docs/blob/main/sync.md).
 
 ## Concurrency
 

@@ -1,5 +1,7 @@
 # Runtime
 
+> **Not frozen.** What the runtime does inside doesn't belong to [the core](versions.md#the-core), and can change with every version.
+
 Every Tsootr binary embeds a small runtime (around 300 KB) that provides the scheduler, the I/O reactor, the allocator and panic handling. There is no VM and no GC. The runtime is written in Tsootr, in the restricted form that only the standard library and the runtime may use to reach the kernel ([system layer](system-layer.md)); no C or assembly source is involved.
 
 ## Compilation pipeline
