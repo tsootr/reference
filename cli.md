@@ -92,13 +92,13 @@ The same source gives the same program, byte for byte, with the same version of 
 
 ### Release builds
 
-`tsootr build --release` is for a finished program: it checks no contract. *Planned*: an optimiser makes the program faster.
+`tsootr build --release` is for a finished program. It takes a little longer, checks no contract, and makes a faster program.
 
 1. The program does the same as one built with `--contracts=none`: the same output, the same panics with the same messages and backtraces, and values destroyed in the same order. Only what depends on time or memory can differ, such as when tasks give way, or how deep a recursion can go before the stack is used up.
 2. It is written to `target/release/<name>`, or to `target/none-x64/release/<name>` for `none-x64`.
 3. `--release` can be used with every other flag except `--contracts`. Together they are an error.
 4. `--release` accepts the same programs as a build without it, and reports the same errors. In addition, it warns about each `todo()` that the program can reach.
-5. *Planned*: `gdb` works as described below, but shows more variables as `<optimized out>`.
+5. `gdb` works as described below, but shows more variables as `<optimized out>`.
 
 ### Debugging
 
