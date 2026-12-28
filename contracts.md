@@ -67,7 +67,7 @@ A contract says what has to be true. Checking it while the program runs is an ai
    | `pub` | nothing: on request | the `requires` clauses of `pub` functions |
    | `none` | release builds | none |
 
-   A release build always has the mode `none`: `--release` and `--contracts` can't be used together (*planned*, with release builds).
+   A release build always has the mode `none`: `--release` and `--contracts` can't be used together.
 
 4. Removing the checks doesn't change the behaviour of a program in which no contract is violated, because contracts have no side effects. `old(expr)` is evaluated only in builds that check the `ensures` clause using it.
 5. A method of a trait counts as `pub` when the trait is.

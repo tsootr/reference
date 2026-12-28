@@ -28,7 +28,7 @@ A command or a flag marked *planned* doesn't exist yet, and `tsootr` refuses it.
 | `tsootr expand <file>` | print the code that each derive generates for the types of a file; for a derive that is built into the compiler, code that does the same |
 | `tsootr parse <file> [--tree]` | report syntax errors; `--tree` prints the syntax tree (for working on the compiler) |
 | `tsootr dump sir [--raw] [path]` | print the compiler's intermediate code of a package or a file that checks without errors; `--raw` prints it before the ownership pass; a function the compiler can't lower yet is printed without its body, with the reason ([SIR](https://github.com/tsootr/bootstrap/blob/main/docs/internals/specs/sir.md); for working on the compiler) |
-| `tsootr dump lir [--bin name] [path]` | print the low-level code of a program ([LIR](https://github.com/tsootr/bootstrap/blob/main/docs/internals/specs/lir.md)) |
+| `tsootr dump lir [--release] [--bin name] [path]` | print the low-level code of a program, with `--release` that of a [release build](#release-builds) ([LIR](https://github.com/tsootr/bootstrap/blob/main/docs/internals/specs/lir.md)) |
 | `tsootr explain <code>` | explain a diagnostic |
 | `tsootr query '<q>'` / `tsootr context <symbol>` | structured code queries for tools and AI agents (*planned*) |
 | `tsootr lsp` | language server (*planned*) |
@@ -83,12 +83,22 @@ Every package has a `tsootr.toml` in its directory ([modules](modules.md#package
 | `--bin <name>` | builds only this binary of the package |
 | `--contracts=all\|pub\|none` | which contract clauses the program checks ([contracts](contracts.md#checking)); the default is `all` |
 | `--strip` | leaves out what only a debugger needs: the names of functions, the lines, and the variables. The program runs the same, and a panic still reports its lines |
-| `--release` | an optimised program, in `target/release/`, which checks no contract (*planned*) |
+| `--release` | a [release build](#release-builds), in `target/release/`, which checks no contract |
 | `--target t` | the system that the program is for. `linux-x64`, the default, is Linux on x86-64. `none-x64` is for [programs without an operating system](system-layer.md#programs-without-an-operating-system), in `target/none-x64/debug/<name>`; it is the default when `[build] targets` names only this one, and can't be used with `--emit=obj` |
 
 The object file holds the whole program with its standard library, and starts at the symbol `_start`. `ld -o app target/debug/app.o` makes the same program of it. Its code has to be below 2 GiB and can't be moved when the program starts, so a linker that makes such programs by default needs the option `-no-pie`.
 
 The same source gives the same program, byte for byte, with the same version of `tsootr` and the same flags. It doesn't matter in which directory the package is, or where `tsootr build` runs. So anyone can build a published program again and compare. The files are named as seen from the package, such as `src/main.tsr` or `../shapes/src/shapes.tsr`, also in the lines of a panic.
+
+### Release builds
+
+`tsootr build --release` is for a finished program: it checks no contract. *Planned*: an optimiser makes the program faster.
+
+1. The program does the same as one built with `--contracts=none`: the same output, the same panics with the same messages and backtraces, and values destroyed in the same order. Only what depends on time or memory can differ, such as when tasks give way, or how deep a recursion can go before the stack is used up.
+2. It is written to `target/release/<name>`, or to `target/none-x64/release/<name>` for `none-x64`.
+3. `--release` can be used with every other flag except `--contracts`. Together they are an error.
+4. `--release` accepts the same programs as a build without it, and reports the same errors. In addition, it warns about each `todo()` that the program can reach.
+5. *Planned*: `gdb` works as described below, but shows more variables as `<optimized out>`.
 
 ### Debugging
 
