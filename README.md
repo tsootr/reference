@@ -1,5 +1,7 @@
 # Tsootr language reference
 
+> **Moved.** The reference is in [lang](https://github.com/tsootr/lang/blob/main/docs/reference/README.md) now, with the [rules](https://github.com/tsootr/lang/blob/main/docs/rules/README.md) and the [errors](https://github.com/tsootr/lang/blob/main/docs/errors/README.md). These pages are those of version 0.0.1. They stay for the compiler in [bootstrap](https://github.com/tsootr/bootstrap), and for what is planned and not described in `lang` yet, such as [kernels](kernels.md).
+
 > **Status:** version 0.0.1, whose core is [frozen](versions.md). The compiler is being built: it checks, runs and formats programs, and builds them for Linux on x86-64. A large part of the standard library is still missing, so many examples don't run yet ([development plan](https://github.com/tsootr/bootstrap/blob/main/docs/internals/specs/development-plan.md)). The outputs of the examples that run are checked by tests; the others were written by hand to show the intended behaviour.
 > **Name:** "Tsootr" (`.tsr` files, the `tsootr` tool) is a provisional working name.
 
